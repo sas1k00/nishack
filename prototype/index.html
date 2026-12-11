@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Герой на полях</title>
+<meta name="claude:search" content="Играбельный прототип платформера внутри школьного учебника физики. Человечек-каракуля ходит по строчкам печатного текста, игрок рисует мосты и лестницы карандашом и стирает ластиком карандашные стены, а переход на новый уровень — это перелистывание страницы. Карандашная графика на белой бумаге, книга лежит на деревянной парте. Похоже на Crayon Physics и doodle-платформеры.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=PT+Sans:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141823);--ink:light-dark(#1d2440,#eceff6);--mut:light-dark(#525a6e,#a7aec0);--desk:light-dark(#8a5a36,#3a291e);--desk2:light-dark(#774c2d,#2c1f17);--red:#d0342c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "PT Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1040px;margin:0 auto}
+h1{font:700 clamp(38px,6vw,52px)/1.05 Caveat,cursive;margin:0}
+.top p{margin:.3em 0 0;color:var(--mut);max-width:64ch}
+.desk{background:repeating-linear-gradient(93deg,var(--desk) 0 22px,var(--desk2) 22px 23px,var(--desk) 23px 51px,var(--desk2) 51px 52px)}
+.book{position:relative;padding:10px 10px 10px 14px;background:light-dark(#e6dfd0,#c9c0ad);border-radius:6px 10px 10px 6px;box-shadow:0 18px 40px rgba(0,0,0,.4)}
+canvas{display:block;width:100%;aspect-ratio:8/5;border-radius:2px 6px 6px 2px;touch-action:none;cursor:crosshair;background:#fbfaf6}
+.bar{margin-top:16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+button{font:700 16px "PT Sans",sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:2px solid #1d2440;background:#fffefa;color:#1d2440;cursor:pointer}
+button.on{background:#1d2440;color:#fffefa;border-color:#fffefa}
+button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.ink{display:flex;align-items:center;gap:10px;color:#fff;font-weight:700;flex:1 1 220px}
+.ink i{flex:1;max-width:260px;height:12px;border-radius:6px;background:rgba(0,0,0,.35);overflow:hidden}
+.ink b{display:block;height:100%;width:100%;background:#fffefa}
+#lv{color:#fff;font-weight:700}
+.pad{display:none;gap:10px;margin-top:12px}
+.pad button{flex:1;min-height:60px;font-size:20px;user-select:none;-webkit-user-select:none;touch-action:none}
+@media (pointer:coarse){.pad{display:flex}}
+#end{position:absolute;inset:10px 10px 10px 14px;display:grid;place-content:center;justify-items:center;text-align:center;gap:10px;padding:20px;background:rgba(251,250,246,.95);color:#1d2440;border-radius:2px 6px 6px 2px}
+#end[hidden]{display:none}
+#end h2{font:700 clamp(34px,6vw,54px)/1.05 Caveat,cursive;margin:0;color:var(--red)}
+#end p{margin:0;max-width:52ch}
+.notes .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:24px 56px}
+.notes h2{font:700 32px/1.1 Caveat,cursive;margin:0 0 8px}
+.notes ul{margin:0;padding-left:1.2em}
+.notes li{margin:.25em 0}
+.notes b{color:var(--red)}
+kbd{font:700 14px "PT Sans",sans-serif;padding:1px 7px;border:1.5px solid currentColor;border-radius:5px}
+</style>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+  <h1>Герой на полях</h1>
+  <p>Играбельный прототип для трека «Учебник, в который играют». Каракуля с полей учебника физики проходит три страницы: рисуй мосты карандашом, стирай ошибки ластиком, листай дальше.</p>
+</div></header>
+
+<main class="band desk"><div class="wrap">
+  <div class="book">
+    <canvas id="g" aria-label="Игровое поле: страница учебника физики"></canvas>
+    <div id="end" hidden>
+      <h2>Глава пройдена!</h2>
+      <p>Это прототип на 3 страницы. В версии для джема: 8–10 страниц, другие предметы (химия, география), а в конце босс — красная ручка учителя, которая всё зачёркивает.</p>
+      <button id="again">Начать главу заново</button>
+    </div>
+  </div>
+  <div class="bar">
+    <button id="bp" class="on">Карандаш · 1</button>
+    <button id="be">Ластик · 2</button>
+    <button id="br">Заново · R</button>
+    <div class="ink"><span>Грифель</span><i><b id="inkb"></b></i></div>
+    <span id="lv">Страница 1 из 3</span>
+  </div>
+  <div class="pad">
+    <button data-k="l" aria-label="Влево">←</button>
+    <button data-k="j">Прыжок</button>
+    <button data-k="r" aria-label="Вправо">→</button>
+  </div>
+</div></main>
+
+<section class="band notes"><div class="wrap cols">
+  <div>
+    <h2>Управление</h2>
+    <ul>
+      <li><kbd>←</kbd> <kbd>→</kbd> или <kbd>A</kbd> <kbd>D</kbd> — идти</li>
+      <li><kbd>↑</kbd>, <kbd>W</kbd> или пробел — прыжок</li>
+      <li>Левая кнопка мыши — рисовать карандашом (он заканчивается)</li>
+      <li>Правая кнопка или <kbd>2</kbd> — ластик, стирает любой карандаш и возвращает грифель</li>
+      <li><kbd>R</kbd> — начать страницу заново. На телефоне — кнопки под книгой</li>
+    </ul>
+  </div>
+  <div>
+    <h2>Что показать жюри</h2>
+    <ul>
+      <li><b>Тема, 30:</b> текст учебника — это пол, страница — уровень, переход — перелистывание.</li>
+      <li><b>Геймплей, 15:</b> два действия, нарисовать и стереть, а грифель ограничен — каждую линию надо продумать.</li>
+      <li><b>Оригинальность, 20:</b> уровень решается тем, чем школьники и так занимаются на скучном уроке.</li>
+      <li><b>Визуал, 15:</b> карандаш на бумаге рисуется быстро, а «дрожание» линий оживляет героя.</li>
+      <li><b>Звук, 5:</b> шорох карандаша, ластика и шелест страницы — уже есть.</li>
+    </ul>
+  </div>
+</div></section>
+
+<script>
+{
+const W=960,H=600,C=4,GW=W/C,GH=H/C,S=2;
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const cv=document.getElementById('g'),ctx=cv.getContext('2d');
+cv.width=W*S;cv.height=H*S;ctx.setTransform(S,0,0,S,0,0);
+const pc=document.createElement('canvas');pc.width=W*S;pc.height=H*S;
+const px=pc.getContext('2d');px.setTransform(S,0,0,S,0,0);
+const grid=new Uint8Array(GW*GH); // 1 свой карандаш, 2 карандашная стена, 3 печатный текст
+const rnd=a=>(Math.random()*2-1)*a;
+const GRAPH='#2a2a31',RED='#d0342c',PRINT='#1f1f24';
+
+const LV=[
+{title:'§ 1. Как двигаются рисунки',start:[120,360],ink:300,goal:{x:878,y:352},
+ blocks:[
+  {x:90,y:150,w:780,lines:['Рисунок на полях учебника — тоже физическое тело. У него есть масса,','скорость и очень плохое настроение, когда урок скучный.']},
+  {x:90,y:400,w:300,lines:['Чтобы идти, нажимай ← и →.','Чтобы прыгнуть — ↑ или пробел.','Прыжок не выше одной строки','абзаца: таков закон.']},
+  {x:590,y:400,w:345,lines:['Между абзацами бывает пропасть.','Её переходят по мосту, а мост','рисуют простым карандашом.','Карандаш, увы, заканчивается.']}],
+ notes:[{x:398,y:300,s:'нарисуй мост мышкой',r:-.05,a:[470,312,488,388]}]},
+{title:'§ 2. Ошибки можно стереть',start:[120,390],ink:150,goal:{x:880,y:382},
+ blocks:[
+  {x:90,y:110,w:780,lines:['Карандашные линии можно стирать: и свои, и чужие. Печатный текст','стереть нельзя — его утвердило министерство.']},
+  {x:90,y:430,w:540,lines:['Ошибку в тетради зачёркивают. Ошибку в','учебнике стирают ластиком: правая кнопка','мыши или клавиша 2.']},
+  {x:690,y:430,w:250,lines:['Чернила ластиком','не стираются. Кляксы','лучше перепрыгивать.']}],
+ walls:[{x:380,y:250,w:44,h:180}],
+ blots:[{x:540,y:422,r:14}],
+ notes:[{x:200,y:215,s:'ошибка! сотри её',r:-.06,a:[330,228,372,262]}]},
+{title:'§ 3. Сила тяжести',start:[120,440],ink:420,goal:{x:880,y:202},fig:'apple',
+ blocks:[
+  {x:90,y:110,w:520,lines:['Вес тела P = mg, где g ≈ 9,8 Н/кг.','На полях учебника g примерно такое же.']},
+  {x:90,y:480,w:330,lines:['Сила тяжести тянет всё вниз:','яблоки, рисунки и оценки.','Подняться можно по лестнице.']},
+  {x:560,y:250,w:380,lines:['Ньютон открыл закон, сидя под','яблоней. Тебе достаточно просто','нарисовать горку.']}],
+ blots:[{x:470,y:380,r:16},{x:720,y:242,r:13}],
+ notes:[{x:120,y:330,s:'нарисуй горку наверх',r:-.05,a:[330,350,420,300]},{x:250,y:420,s:'клякса мешает? обойди',r:.03}]}
+];
+
+let li=0,lvl,ink=1,inkMax=1,tool='p',drawing=false,last=null,mouse={x:-99,y:-99,in:false},msg=null,flip=null,ended=false;
+let boil=0,jit=[],walk=0,time=0,sndT=0,jb=0,coy=0;
+const P={x:0,y:0,w:16,h:26,vx:0,vy:0,on:false,face:1};
+const keys={l:false,r:false,j:false};
+const $=id=>document.getElementById(id);
+
+/* ---------- звук ---------- */
+let ac=null;
+function au(){if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){ac=null}}if(ac&&ac.state==='suspended')ac.resume().catch(()=>{});return ac}
+function tone(f,d,t,v,f2){const a=ac;if(!a)return;const o=a.createOscillator(),g=a.createGain(),n=a.currentTime;o.type=t;o.frequency.setValueAtTime(f,n);if(f2)o.frequency.exponentialRampToValueAtTime(f2,n+d);g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.0001,n+d);o.connect(g).connect(a.destination);o.start(n);o.stop(n+d)}
+function noise(d,v,fr){const a=ac;if(!a)return;const b=a.createBuffer(1,Math.ceil(a.sampleRate*d),a.sampleRate),c=b.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=(Math.random()*2-1)*(1-i/c.length);const s=a.createBufferSource();s.buffer=b;const f=a.createBiquadFilter();f.type='bandpass';f.frequency.value=fr;const g=a.createGain();g.gain.value=v;s.connect(f).connect(g).connect(a.destination);s.start()}
+
+/* ---------- сетка столкновений ---------- */
+function setRect(x,y,w,h,v,keep){
+  for(let j=Math.max(0,Math.floor(y/C));j<Math.min(GH,Math.ceil((y+h)/C));j++)
+    for(let i=Math.max(0,Math.floor(x/C));i<Math.min(GW,Math.ceil((x+w)/C));i++){const k=j*GW+i;if(!keep||!grid[k])grid[k]=v}
+}
+function solid(x,y,w,h){
+  if(x<0||x+w>W)return true;
+  const x0=Math.floor(x/C),x1=Math.floor((x+w-.01)/C),y0=Math.max(0,Math.floor(y/C)),y1=Math.min(GH-1,Math.floor((y+h-.01)/C));
+  for(let j=y0;j<=y1;j++)for(let i=x0;i<=x1;i++)if(grid[j*GW+i])return true;
+  return false;
+}
+
+/* ---------- уровень ---------- */
+function scribble(w){
+  px.save();px.strokeStyle='rgba(42,42,49,.9)';px.lineWidth=2;px.lineCap='round';px.lineJoin='round';
+  px.beginPath();
+  for(let y=w.y+3;y<w.y+w.h-3;y+=6){px.moveTo(w.x+3+rnd(2),y);px.lineTo(w.x+w.w-3-rnd(2),y+3+rnd(1.5));px.lineTo(w.x+4+rnd(2),y+6)}
+  px.stroke();px.lineWidth=2.6;px.strokeRect(w.x+1.5,w.y+1.5,w.w-3,w.h-3);px.restore();
+}
+function load(i){
+  li=i;lvl=LV[i];grid.fill(0);px.clearRect(0,0,W,H);
+  for(const b of lvl.blocks){b.h=b.lines.length*20+6;setRect(b.x,b.y,b.w,b.h,3)}
+  for(const w of lvl.walls||[]){scribble(w);setRect(w.x,w.y,w.w,w.h,2,true)}
+  for(const b of lvl.blots||[])b.sh=Array.from({length:7},()=>{const a=Math.random()*6.28,d=b.r*(.75+Math.random()*.55);return[Math.cos(a)*d,Math.sin(a)*d,b.r*(.18+Math.random()*.25)]});
+  ink=inkMax=lvl.ink;spawn();msg=null;
+  $('lv').textContent=`Страница ${i+1} из ${LV.length}`;updInk();
+}
+function spawn(){P.x=lvl.start[0];P.y=lvl.start[1];P.vx=P.vy=0;P.on=false;clearAt(P.x+P.w/2,P.y+P.h/2,22,true)}
+function updInk(){$('inkb').style.width=(ink/inkMax*100).toFixed(1)+'%'}
+
+/* ---------- карандаш и ластик ---------- */
+function stamp(x,y){
+  if(x>P.x-6&&x<P.x+P.w+6&&y>P.y-6&&y<P.y+P.h+6)return false;
+  if(x<2||x>W-2||y<2||y>H-2)return false;
+  const r=3.5;
+  for(let j=Math.floor((y-r)/C);j<=Math.floor((y+r)/C);j++)for(let i=Math.floor((x-r)/C);i<=Math.floor((x+r)/C);i++){
+    if(i<0||j<0||i>=GW||j>=GH)continue;
+    const cx=i*C+2,cy=j*C+2;if((cx-x)**2+(cy-y)**2>(r+1.5)**2)continue;
+    const k=j*GW+i;if(grid[k])continue;
+    if(ink<=0)return false;
+    grid[k]=1;ink--;
+  }
+  return true;
+}
+function drawTo(p){
+  const dx=p.x-last.x,dy=p.y-last.y,n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/2));
+  let x0=last.x,y0=last.y;
+  px.strokeStyle=GRAPH;px.lineWidth=3.2;px.lineCap='round';
+  for(let k=1;k<=n;k++){
+    const x=last.x+dx*k/n,y=last.y+dy*k/n;
+    if(ink>0&&stamp(x,y)){px.beginPath();px.moveTo(x0,y0);px.lineTo(x+.01,y);px.stroke()}
+    x0=x;y0=y;
+  }
+  last=p;updInk();
+  if(ink<=0&&(!msg||msg.s!=='Грифель кончился — сотри лишнее'))msg={s:'Грифель кончился — сотри лишнее',t:1.6};
+}
+function clearAt(x,y,r,own){
+  let ref=0;
+  for(let j=Math.floor((y-r)/C);j<=Math.floor((y+r)/C);j++)for(let i=Math.floor((x-r)/C);i<=Math.floor((x+r)/C);i++){
+    if(i<0||j<0||i>=GW||j>=GH)continue;
+    if((i*C+2-x)**2+(j*C+2-y)**2>r*r)continue;
+    const k=j*GW+i;
+    if(grid[k]===1){grid[k]=0;ref++}else if(grid[k]===2&&!own)grid[k]=0;
+  }
+  if(ref||!own){px.save();px.globalCompositeOperation='destination-out';px.beginPath();px.arc(x,y,r,0,7);px.fill();px.restore()}
+  ink=Math.min(inkMax,ink+ref);updInk();
+}
+function eraseTo(p){
+  const dx=p.x-last.x,dy=p.y-last.y,n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/6));
+  for(let k=1;k<=n;k++)clearAt(last.x+dx*k/n,last.y+dy*k/n,14,false);
+  last=p;
+}
+
+/* ---------- ввод ---------- */
+function pos(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H}}
+function setTool(t){tool=t;$('bp').classList.toggle('on',t==='p');$('be').classList.toggle('on',t==='e')}
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('pointerdown',e=>{
+  au();if(flip||ended)return;e.preventDefault();
+  try{cv.setPointerCapture(e.pointerId)}catch(_){}
+  const p=pos(e);mouse={...p,in:true};last=p;
+  drawing=(e.button===2||tool==='e')?'e':'p';
+  if(drawing==='e')clearAt(p.x,p.y,14,false);else drawTo(p);
+});
+cv.addEventListener('pointermove',e=>{
+  const p=pos(e);mouse={...p,in:true};if(!drawing||flip||ended)return;
+  if(drawing==='e')eraseTo(p);else drawTo(p);
+  if(time-sndT>.07){sndT=time;drawing==='e'?noise(.07,.05,700):(ink>0&&noise(.05,.035,3200))}
+});
+const up=()=>{drawing=false};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('pointerleave',()=>{mouse.in=false});
+const KM={ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r',ArrowUp:'j',KeyW:'j',Space:'j'};
+function press(k){if(k==='j'&&!keys.j)jb=.13;keys[k]=true}
+addEventListener('keydown',e=>{
+  const k=KM[e.code];
+  if(k){e.preventDefault();au();if(!e.repeat)press(k)}
+  if(e.code==='Digit1')setTool('p');
+  if(e.code==='Digit2')setTool('e');
+  if(e.code==='KeyR'&&!flip&&!ended)load(li);
+});
+addEventListener('keyup',e=>{const k=KM[e.code];if(k)keys[k]=false});
+addEventListener('blur',()=>{keys.l=keys.r=keys.j=false});
+for(const b of document.querySelectorAll('.pad button')){
+  const k=b.dataset.k;
+  b.addEventListener('pointerdown',e=>{e.preventDefault();au();press(k)});
+  for(const ev of['pointerup','pointerleave','pointercancel'])b.addEventListener(ev,()=>{keys[k]=false});
+}
+$('bp').addEventListener('click',e=>{setTool('p');e.currentTarget.blur()});
+$('be').addEventListener('click',e=>{setTool('e');e.currentTarget.blur()});
+$('br').addEventListener('click',e=>{if(!flip&&!ended)load(li);e.currentTarget.blur()});
+$('again').addEventListener('click',()=>{ended=false;$('end').hidden=true;load(0)});
+
+/* ---------- физика ---------- */
+function die(s){tone(320,.35,'sawtooth',.04,70);msg={s,t:1.6};spawn()}
+function update(dt){
+  const ax=(keys.l?-1:0)+(keys.r?1:0);
+  P.vx=ax*230;if(ax)P.face=ax;
+  jb-=dt;coy=P.on?.09:coy-dt;
+  if(jb>0&&coy>0){P.vy=-570;P.on=false;coy=0;jb=0;tone(420,.12,'triangle',.06,760)}
+  if(!keys.j&&P.vy<-260)P.vy=-260;
+  P.vy=Math.min(P.vy+1800*dt,900);
+  const was=P.on;
+  let dx=P.vx*dt;const sx=Math.sign(dx);
+  while(Math.abs(dx)>1e-6){
+    const s=sx*Math.min(1,Math.abs(dx));
+    if(!solid(P.x+s,P.y,P.w,P.h))P.x+=s;
+    else{let u=1;while(u<=8&&solid(P.x+s,P.y-u,P.w,P.h))u++;
+      if(u<=8&&was){P.x+=s;P.y-=u}else break}
+    dx-=s;
+  }
+  let dy=P.vy*dt;const sy=Math.sign(dy);P.on=false;
+  while(Math.abs(dy)>1e-6){
+    const s=sy*Math.min(1,Math.abs(dy));
+    if(!solid(P.x,P.y+s,P.w,P.h))P.y+=s;else{if(sy>0)P.on=true;P.vy=0;break}
+    dy-=s;
+  }
+  if(!P.on&&was&&P.vy>=0){for(let d=1;d<=8;d++)if(solid(P.x,P.y+d,P.w,P.h)){P.y+=d-1;P.on=true;P.vy=0;break}}
+  if(!P.on&&P.vy>=0&&solid(P.x,P.y+1,P.w,P.h))P.on=true;
+  if(P.on&&ax)walk+=dt;
+  for(const b of lvl.blots||[]){
+    const cx=Math.max(P.x,Math.min(b.x,P.x+P.w)),cy=Math.max(P.y,Math.min(b.y,P.y+P.h));
+    if((cx-b.x)**2+(cy-b.y)**2<(b.r-2)**2){die('Клякса! Ещё раз');return}
+  }
+  if(P.y>H+40){die('Упал со страницы');return}
+  const g=lvl.goal;
+  if(P.x<g.x+44&&P.x+P.w>g.x+4&&P.y<g.y+48&&P.y+P.h>g.y){
+    flip={t:0,next:li+1<LV.length?li+1:-1,sw:false};drawing=false;noise(.45,.14,1600);
+  }
+}
+
+/* ---------- рисование ---------- */
+function line(x1,y1,x2,y2){ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()}
+function arrow(x1,y1,x2,y2,col){
+  ctx.save();ctx.strokeStyle=col;ctx.lineWidth=2.2;ctx.lineCap='round';
+  const mx=(x1+x2)/2+(y2-y1)*.25,my=(y1+y2)/2-(x2-x1)*.25;
+  ctx.beginPath();ctx.moveTo(x1,y1);ctx.quadraticCurveTo(mx,my,x2,y2);ctx.stroke();
+  const a=Math.atan2(y2-my,x2-mx);
+  line(x2,y2,x2-10*Math.cos(a-.45),y2-10*Math.sin(a-.45));line(x2,y2,x2-10*Math.cos(a+.45),y2-10*Math.sin(a+.45));
+  ctx.restore();
+}
+function paper(){
+  ctx.fillStyle='#fbfaf6';ctx.fillRect(0,0,W,H);
+  const sp=ctx.createLinearGradient(0,0,46,0);sp.addColorStop(0,'rgba(80,60,30,.22)');sp.addColorStop(1,'rgba(80,60,30,0)');
+  ctx.fillStyle=sp;ctx.fillRect(0,0,46,H);
+  ctx.fillStyle='#7a7a82';ctx.font='italic 14px "PT Sans",sans-serif';ctx.fillText('Физика · 7 класс',90,30);
+  ctx.textAlign='right';ctx.fillText('Глава 1. Рисунки и их движение',930,30);ctx.textAlign='left';
+  ctx.strokeStyle='#c9c6bc';ctx.lineWidth=1;line(90,40,930,40);
+  ctx.fillStyle='#7a7a82';ctx.font='15px "PT Sans",sans-serif';ctx.textAlign='right';ctx.fillText(String(24+li),930,586);ctx.textAlign='left';
+  ctx.fillStyle=PRINT;ctx.font='700 25px "PT Sans",sans-serif';ctx.fillText(lvl.title,90,84);
+  ctx.font='15px "PT Sans",sans-serif';
+  for(const b of lvl.blocks)b.lines.forEach((s,i)=>ctx.fillText(s,b.x+4,b.y+17+i*20,b.w-8));
+}
+function appleFig(){
+  ctx.save();
+  ctx.strokeStyle='#9a968a';ctx.lineWidth=1;ctx.strokeRect(600,336,330,226);
+  ctx.strokeStyle=PRINT;ctx.lineWidth=1.4;line(612,540,918,540);
+  ctx.fillStyle='#d8cdbb';ctx.fillRect(676,452,20,88);ctx.strokeRect(676,452,20,88);
+  ctx.fillStyle='#d9e6cf';ctx.beginPath();ctx.arc(686,416,52,0,7);ctx.fill();ctx.stroke();
+  const fy=398+(RM?0:(time*95)%132);
+  ctx.setLineDash([5,5]);line(810,404,810,528);ctx.setLineDash([]);
+  line(810,528,804,518);line(810,528,816,518);
+  ctx.fillStyle=PRINT;ctx.font='italic 700 18px "PT Sans",sans-serif';ctx.fillText('g',820,470);
+  ctx.fillStyle='#d9534f';ctx.beginPath();ctx.arc(810,fy,8,0,7);ctx.fill();ctx.stroke();
+  line(810,fy-8,812,fy-13);
+  ctx.fillStyle='#55555c';ctx.font='italic 14px "PT Sans",sans-serif';ctx.fillText('Рис. 3. Свободное падение яблока',612,556);
+  ctx.restore();
+}
+function notes(){
+  for(const n of lvl.notes||[]){
+    ctx.save();ctx.translate(n.x,n.y);ctx.rotate(n.r);ctx.fillStyle=RED;ctx.font='700 27px Caveat,cursive';ctx.fillText(n.s,0,0);ctx.restore();
+    if(n.a)arrow(...n.a,RED);
+  }
+}
+function blots(){
+  ctx.fillStyle='#1c2342';
+  for(const b of lvl.blots||[]){
+    const k=RM?1:1+Math.sin(time*3+b.x)*.04;
+    ctx.beginPath();ctx.arc(b.x,b.y,b.r*k,0,7);ctx.fill();
+    for(const d of b.sh){ctx.beginPath();ctx.arc(b.x+d[0]*k,b.y+d[1]*k,d[2],0,7);ctx.fill()}
+  }
+}
+function goal(){
+  const g=lvl.goal,bob=RM?0:Math.sin(time*4)*2;
+  ctx.save();ctx.translate(g.x,g.y+bob);
+  ctx.fillStyle='rgba(0,0,0,.12)';ctx.beginPath();ctx.moveTo(8,48);ctx.lineTo(48,48);ctx.lineTo(48,8);ctx.closePath();ctx.fill();
+  const gr=ctx.createLinearGradient(44,4,20,30);gr.addColorStop(0,'#fffdf6');gr.addColorStop(1,'#ddd4c0');
+  ctx.fillStyle=gr;ctx.strokeStyle='#8a806c';ctx.lineWidth=1.4;
+  ctx.beginPath();ctx.moveTo(4,44);ctx.lineTo(44,44);ctx.lineTo(44,4);ctx.quadraticCurveTo(26,22,4,44);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.fillStyle=RED;ctx.font='700 24px Caveat,cursive';ctx.fillText('листай',-14,-6);
+  ctx.restore();
+}
+function hero(){
+  if(boil<=0){boil=RM?1e9:.12;jit=Array.from({length:12},()=>rnd(.8))}
+  const x=P.x+P.w/2,y=P.y,f=P.face,j=jit,ph=P.on&&P.vx?Math.sin(walk*16):0,air=!P.on;
+  ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+  ctx.strokeStyle=RED;ctx.lineWidth=2.6;
+  ctx.beginPath();ctx.moveTo(x,y+12);ctx.quadraticCurveTo(x-f*8,y+9+(RM?0:Math.sin(time*9)*2),x-f*14+j[0],y+13+j[1]);ctx.stroke();
+  ctx.strokeStyle=GRAPH;ctx.lineWidth=2.2;
+  ctx.fillStyle='#fffefa';ctx.beginPath();ctx.ellipse(x+j[2]*.5,y+6+j[3]*.5,6.5,6,0,0,7);ctx.fill();ctx.stroke();
+  ctx.fillStyle=GRAPH;ctx.fillRect(x+f*1.2-.8,y+4,1.7,2.8);ctx.fillRect(x+f*4-.8,y+4,1.7,2.8);
+  const hx=x+j[4]*.5;line(x,y+12,hx,y+19);
+  const a=air?4:ph*5;line(hx,y+19,x-3+a+j[5],y+26);line(hx,y+19,x+3-a+j[6],y+26);
+  const b=air?-6:ph*3;line(x,y+14,x-6+j[7],y+17+b+j[8]);line(x,y+14,x+6+j[9],y+17-b+j[10]);
+  ctx.restore();
+}
+function cursor(){
+  if(!mouse.in||flip||ended)return;
+  ctx.save();ctx.strokeStyle='rgba(30,30,40,.55)';ctx.lineWidth=1.4;
+  if(tool==='e'||drawing==='e'){ctx.setLineDash([4,3]);ctx.beginPath();ctx.arc(mouse.x,mouse.y,14,0,7);ctx.stroke()}
+  ctx.restore();
+}
+function sheet(){
+  if(!flip)return;
+  const p=flip.t;let a,b,ed,dir;
+  if(p<.5){ed=W*(1-p*2);a=ed;b=W;dir=-1}else{ed=W*(1-(p-.5)*2);a=0;b=ed;dir=1}
+  const sh=ctx.createLinearGradient(ed,0,ed+dir*40,0);sh.addColorStop(0,'rgba(0,0,0,.22)');sh.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=sh;ctx.fillRect(Math.min(ed,ed+dir*40),0,40,H);
+  const g=ctx.createLinearGradient(a,0,b,0);g.addColorStop(0,'#efe9dc');g.addColorStop(1,'#faf7ef');
+  ctx.fillStyle=g;ctx.fillRect(a,0,b-a,H);
+  ctx.strokeStyle='rgba(120,110,90,.35)';ctx.lineWidth=1;line(ed,0,ed,H);
+}
+function toast(){
+  if(!msg)return;
+  ctx.save();ctx.globalAlpha=Math.min(1,msg.t*2);ctx.fillStyle=RED;ctx.font='700 30px Caveat,cursive';ctx.textAlign='center';
+  ctx.fillText(msg.s,W/2,580);ctx.restore();
+}
+function render(){
+  paper();
+  if(lvl.fig==='apple')appleFig();
+  notes();
+  ctx.drawImage(pc,0,0,W,H);
+  blots();goal();hero();cursor();sheet();toast();
+}
+
+/* ---------- цикл ---------- */
+let lt=performance.now();
+function frame(t){
+  const dt=Math.min(.033,Math.max(0,(t-lt)/1000));lt=t;time+=dt;boil-=dt;
+  if(!flip&&!ended)update(dt);
+  if(flip){
+    flip.t+=dt/(RM?.25:.8);
+    if(flip.t>=.5&&!flip.sw){flip.sw=true;if(flip.next>=0)load(flip.next)}
+    if(flip.t>=1){const n=flip.next;flip=null;if(n<0){ended=true;$('end').hidden=false;tone(523,.18,'triangle',.06);setTimeout(()=>tone(784,.3,'triangle',.06),160)}}
+  }
+  if(msg){msg.t-=dt;if(msg.t<=0)msg=null}
+  render();
+  requestAnimationFrame(frame);
+}
+function start(d){
+  const n=Math.min(LV.length-1,Math.max(0,(d&&d.lvl)|0));
+  load(n);requestAnimationFrame(frame);
+}
+window.claude?.hot?.snapshot?.(()=>({lvl:li}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
