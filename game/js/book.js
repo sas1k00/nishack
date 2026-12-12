@@ -2,7 +2,7 @@
    И вопросы до и после игры. */
 {
 const $ = G.$;
-G.LAWS = [['lever', '§ 1', 'Рычаг'], ['friction', '§ 2', 'Трение'], ['magnet', '§ 3', 'Магнит'], ['ohm', '§ 4', 'Закон Ома']];
+G.LAWS = [['lever', '1', 'Рычаг'], ['friction', '2', 'Трение'], ['magnet', '3', 'Магнит'], ['ohm', '4', 'Закон Ома']];
 
 G.book = {
   render() {
@@ -10,8 +10,8 @@ G.book = {
     const n = Object.keys(S.pages).length;
     $('prog').textContent = `Страниц: ${n} из ${G.LAWS.length}`;
     $('tabs').innerHTML = G.LAWS.map(([id, p, name]) => S.pages[id]
-      ? `<button data-tab="${id}" class="${S.tab === id ? 'on' : ''}">${p} ${name}</button>`
-      : `<button disabled>${p} ???</button>`).join('');
+      ? `<button data-tab="${id}" class="${S.tab === id ? 'on' : ''}">${p} · ${name}</button>`
+      : `<button disabled>${p} · ???</button>`).join('');
     const pg = $('page');
     if (S.tab && S.pages[S.tab]) { pg.className = 'page'; pg.innerHTML = S.pages[S.tab]; }
     else { pg.className = 'page empty'; pg.textContent = 'Учебник пока пустой. Каждый закон, который ты откроешь, появится здесь.'; }

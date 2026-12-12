@@ -7,7 +7,19 @@ Object.assign(G, { T, MW, MH, VW, VH, time: 0, ui: null, playing: false, fadeA: 
 const $ = G.$ = id => document.getElementById(id);
 const RM = G.RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const cv = $('g'), cx = G.cx = cv.getContext('2d');
-cv.width = VW; cv.height = VH; cx.imageSmoothingEnabled = false;
+// Холст растягивается на всё окно: комната 384×224 в центре, по краям — стены подземелья.
+G.OX = 0; G.OY = 0; G.CW = VW; G.CH = VH;
+G.resize = () => {
+  const a = Math.max(.3, innerWidth / Math.max(1, innerHeight));
+  let OX = 0, OY = 0;
+  if (a > VW / VH) OX = Math.ceil((VH * a - VW) / 2); else OY = Math.ceil((VW / a - VH) / 2);
+  if (OX === G.OX && OY === G.OY && cv.width === VW + 2 * OX) return false;
+  G.OX = OX; G.OY = OY; G.CW = VW + 2 * OX; G.CH = VH + 2 * OY;
+  cv.width = G.CW; cv.height = G.CH; cx.imageSmoothingEnabled = false;
+  return true;
+};
+G.resize();
+addEventListener('resize', () => { if (G.resize() && G.room) G.bake(); });
 G.C = t => t * T + 8;                       // центр клетки в пикселях
 G.hash = (a, b) => { let h = (Math.imul(a, 374761393) + Math.imul(b, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
@@ -113,10 +125,15 @@ function bakeTile(c, tx, ty) {
   if (c === 'K') { box(x + 1, y + 12, 15, 4, 'rgba(0,0,0,.35)'); box(x, y - 3, T, 16, '#140f1f'); box(x + 1, y - 2, 14, 14, '#3f4558'); box(x + 1, y - 2, 14, 1, '#6a7188'); box(x + 2, y - 1, 12, 6, '#0b2418'); box(x + 3, y + 7, 3, 3, '#f1c40f'); box(x + 10, y + 7, 3, 3, '#c0392b'); box(x + 2, y + 12, 2, 2, '#140f1f'); box(x + 12, y + 12, 2, 2, '#140f1f'); }
 }
 G.bake = () => {
-  const c = document.createElement('canvas'); c.width = VW; c.height = VH;
-  X = c.getContext('2d');
+  const c = document.createElement('canvas'); c.width = G.CW; c.height = G.CH;
+  X = c.getContext('2d'); X.translate(G.OX, G.OY);
+  // стены вокруг комнаты до краёв экрана
+  const ex = Math.ceil(G.OX / T), ey = Math.ceil(G.OY / T);
+  for (let ty = -ey; ty < MH + ey; ty++) for (let tx = -ex; tx < MW + ex; tx++) if (tx < 0 || ty < 0 || tx >= MW || ty >= MH) wall(tx * T, ty * T, tx, ty);
+  X.fillStyle = 'rgba(4,2,8,.45)';
+  X.fillRect(-G.OX, -G.OY, G.CW, G.OY); X.fillRect(-G.OX, VH, G.CW, G.OY); X.fillRect(-G.OX, 0, G.OX, VH); X.fillRect(VW, 0, G.OX, VH);
   for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) bakeTile(G.room.map[ty][tx], tx, ty);
-  X = cx; G.mapCanvas = c;
+  X.setTransform(1, 0, 0, 1, 0, 0); X = cx; G.mapCanvas = c;
   G.torches = []; G.pits = []; G.doors = [];
   for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) {
     const ch = G.room.map[ty][tx];
@@ -245,7 +262,7 @@ G.act = key => {
 
 /* ---------- свет ---------- */
 function lighting() {
-  cx.save(); cx.fillStyle = 'rgba(6,2,14,.40)'; cx.fillRect(0, 0, VW, VH);
+  cx.save(); cx.fillStyle = 'rgba(6,2,14,.40)'; cx.fillRect(-G.OX, -G.OY, G.CW, G.CH);
   cx.globalCompositeOperation = 'lighter';
   const L = [];
   for (const [tx, ty] of G.torches) L.push([G.C(tx), ty === 0 ? 20 : ty * T - 4, 58 + (RM ? 0 : Math.sin(G.time * 9 + tx) * 3), 'rgba(255,150,60,.22)']);
@@ -263,7 +280,9 @@ function prompt() {
   badge(e, 'E', both ? -6 : 0, '#fff'); badge(f, 'F', both ? 6 : 0, '#f1c40f');
 }
 G.render = () => {
+  cx.setTransform(1, 0, 0, 1, 0, 0);
   cx.drawImage(G.mapCanvas, 0, 0);
+  cx.translate(G.OX, G.OY);
   dynamicTiles();
   if (G.room.drawUnder) G.room.drawUnder(G.R);
   G.drawDust(G.dt || 0);
@@ -273,7 +292,8 @@ G.render = () => {
   if (G.room.drawOver) G.room.drawOver(G.R);
   lighting();
   prompt();
-  if (G.fadeA > 0) { cx.fillStyle = `rgba(5,2,10,${G.fadeA})`; cx.fillRect(0, 0, VW, VH); }
+  if (G.fadeA > 0) { cx.fillStyle = `rgba(5,2,10,${G.fadeA})`; cx.fillRect(-G.OX, -G.OY, G.CW, G.CH); }
+  cx.setTransform(1, 0, 0, 1, 0, 0);
 };
 
 /* ---------- окна, диалоги, подсказки ---------- */
@@ -327,10 +347,10 @@ G.hud = () => {
   if (inv !== lastInv) { $('inv').textContent = inv; lastInv = inv; }
   // надписи поверх поля: room.tags(R) → [{ x, y, text, below }]
   const tags = G.room && G.R && G.room.tags && G.S.phase === 'play' && !G.fading ? G.room.tags(G.R) : [];
-  const key = JSON.stringify(tags);
+  const key = JSON.stringify(tags) + G.CW + 'x' + G.CH;
   if (key !== lastTags) {
     lastTags = key;
-    $('tags').innerHTML = tags.map(t => `<span class="tag${t.below ? ' below' : ''}${t.side ? ' side' : ''}" style="left:${t.x / VW * 100}%;top:${t.y / VH * 100}%"></span>`).join('');
+    $('tags').innerHTML = tags.map(t => `<span class="tag${t.below ? ' below' : ''}${t.side ? ' side' : ''}" style="left:${(t.x + G.OX) / G.CW * 100}%;top:${(t.y + G.OY) / G.CH * 100}%"></span>`).join('');
     [...$('tags').children].forEach((el, i) => { el.textContent = tags[i].text; });
   }
 };
