@@ -10,22 +10,25 @@ G.loadRoom = i => {
   G.R = Object.assign({ fails: 0, solved: false, pred: null, sim: false, cool: 0, inv: {} }, G.room.init());
   const [sx, sy] = G.room.start; G.P.x = sx * T + 8; G.P.y = sy * T + 12; G.P.face = 1;
   G.bake(); G.playing = false; G.book.toggle(false); G.refresh();
-  G.dialog(G.room.intro, () => { G.playing = true; const tb = matchMedia('(pointer:coarse)').matches ? 'Кнопка «Учебник»' : 'Учебник (Tab)', tip = G.room.openBook ? 'Настрой законы в учебнике' : G.room.run ? tb + ': предсказание и запуск' : i === 0 ? tb + ': задание и страницы' : ''; if (tip) G.toast(tip, 4); if (G.room.openBook) G.book.toggle(true); G.refresh(); });
+  G.dialog(G.room.intro, () => askGuess(() => { G.playing = true; const tb = matchMedia('(pointer:coarse)').matches ? 'Кнопка «Учебник»' : 'Учебник (Tab)', run = matchMedia('(pointer:coarse)').matches ? 'кнопка «Запуск»' : 'R'; const tip = G.room.openBook ? 'Настрой законы в учебнике' : G.room.run ? 'Запуск опыта — ' + run : i === 0 ? tb + ': задание и страницы' : ''; if (tip) G.toast(tip, 4); if (G.room.openBook) G.book.toggle(true); G.refresh(); }));
 };
 
+// Догадка в начале комнаты: room.guess = { q, opts, r, why }. Ничего не блокирует, ответ раскрывается на странице учебника.
+function askGuess(done) {
+  const g = G.room.guess;
+  if (!g) return done();
+  G.ask(`<h3>Как думаешь?</h3><p>${g.q}</p><p class="note">Это догадка, а не оценка. Проверишь сам в комнате.</p>`, g.opts, k => { G.R.guess = k; G.sfx.blip(); done(); }, true);
+}
 G.runSim = () => {
   const R = G.R, room = G.room;
   if (!R || !room.run || R.solved || R.sim || R.cool > 0 || !G.playing || G.ui) return;
-  if (room.predict && R.pred == null) { G.book.toggle(true); G.toast('Сначала выбери предсказание в учебнике'); return; }
   const r = room.run(R);
   if (typeof r === 'string') { G.toast(r); return; }
   R.sim = true; G.sfx.run(); G.refresh();
 };
 function finishRun(res) {
   const R = G.R, room = G.room;
-  let pm = '';
-  if (room.predict && R.pred != null && res.out != null) pm = R.pred === res.out ? ' Предсказание сбылось!' : ` Ты предсказывал: «${room.predict.opts[R.pred]}».`;
-  R.pred = null;
+  const pm = '';
   if (res.next) { G.toast(res.msg + pm, 6); G.sfx.win(); R.cool = 1.3; G.refresh(); return; }
   if (res.ok) { G.toast('Получилось!' + pm); G.solve(); }
   else { R.fails++; G.sfx.fail(); const h = room.hint ? room.hint(R) : ''; G.toast(res.msg + pm + (h ? ' ' + h : ''), 7); R.cool = 1.3; }
@@ -37,6 +40,8 @@ G.solve = () => {
   if (R.solved) return;
   R.solved = true; G.playing = false; G.sfx.win(); setTimeout(() => G.sfx.door(), 500);
   let html = room.page(R);
+  const g = room.guess;
+  if (g && R.guess != null) html += `<div class="mine"><b>Твоя догадка в начале:</b> «${g.opts[R.guess]}» — ${R.guess === g.r ? 'верно!' : `на самом деле «${g.opts[g.r]}».`} ${g.why}</div>`;
   if (room.law) { G.S.pages[room.law] = html; G.S.tab = room.law; html += '<p><i>Страница записана в учебник.</i></p>'; }
   G.refresh();
   setTimeout(() => G.card(html, 'Дальше', () => { G.playing = true; G.toast('Дверь открыта — иди к ней'); }, true), 650);

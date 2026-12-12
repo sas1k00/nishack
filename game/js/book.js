@@ -22,17 +22,14 @@ G.book = {
     $('goal').textContent = goal;
     if (S.phase === 'play') {
       bar.innerHTML = '<b></b><span></span>'; bar.firstChild.textContent = room.title; bar.lastChild.textContent = goal;
-      // «!» на кнопке учебника, пока там ждёт предсказание или настройка
-      btn.classList.toggle('need', !!(room.run && !R.solved && !R.sim && ((room.predict && R.pred == null) || room.openBook)) && !G.book.isOpen());
+      // «!» на кнопке учебника, пока там ждёт настройка (экзамен)
+      btn.classList.toggle('need', !!(room.run && !R.solved && !R.sim && room.openBook) && !G.book.isOpen());
     }
     let h = room.controls ? room.controls(R) : '';
+    if (room.guess && R.guess != null && !R.solved) h += `<div class="grp"><p class="note">Твоя догадка: «${room.guess.opts[R.guess]}». Проверь её в комнате.</p></div>`;
     if (room.run && !R.solved) {
-      if (room.predict) {
-        h += `<div class="grp"><p class="q">Предскажи: ${room.predict.q}</p><div class="row">${room.predict.opts.map((o, i) => `<button data-a="pred" data-v="${i}" class="${R.pred === i ? 'sel' : ''}">${o}</button>`).join('')}</div></div>`;
-      }
-      const need = room.predict && R.pred == null;
       const busy = R.sim || R.cool > 0;
-      h += `<div class="grp"><div class="row"><button class="run" data-a="run" ${need || busy ? 'disabled' : ''}>Запуск · R</button><span class="note">${need ? 'Сначала выбери предсказание' : R.fails ? `Попыток было: ${R.fails}` : 'Попыток: пока ни одной'}</span></div></div>`;
+      h += `<div class="grp"><div class="row"><button class="run" data-a="run" ${busy ? 'disabled' : ''}>Запуск · R</button><span class="note">${R.fails ? `Попыток было: ${R.fails}` : 'Попыток: пока ни одной'}</span></div></div>`;
     }
     $('ctl').innerHTML = h;
   }
