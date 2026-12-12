@@ -62,6 +62,71 @@ G.sfx = {
   hum: () => tone(120, .2, 'sawtooth', .02, 140)
 };
 
+/* ---------- музыка: генерируется в коде, без файлов ---------- */
+// Каждая дорожка — 4 такта по 8 восьмых. bass — нота такта, chord — аккорд для арпеджио (MIDI-номера).
+const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+const TRACKS = {
+  calm: { bpm: 72, bass: [45, 41, 48, 43], chord: [[57, 60, 64, 69], [57, 60, 65, 69], [55, 60, 64, 67], [55, 59, 62, 67]], arp: [0, 2, 1, 3, 2, 1, 3, 2], pad: true, hat: false, arpV: .012 },
+  dungeon: { bpm: 88, bass: [45, 41, 38, 40], chord: [[57, 60, 64, 69], [57, 60, 65, 72], [57, 62, 65, 69], [56, 59, 64, 68]], arp: [0, 1, 2, 3, 2, 1, 2, 3], pad: false, hat: true, arpV: .014 },
+  space: { bpm: 64, bass: [48, 45, 41, 43], chord: [[60, 64, 67, 71], [57, 60, 64, 67], [53, 57, 60, 64], [55, 59, 62, 67]], arp: [3, -1, 2, -1, 1, -1, 2, 0], pad: true, hat: false, arpV: .011 }
+};
+const M = G.music = { on: true, track: null, next: 0, step: 0, out: null };
+try { M.on = localStorage.getItem('paragraf-music') !== 'off'; } catch (e) {}
+function mnote(f, t, d, type, v, out) {
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.value = f;
+  g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + Math.min(.03, d / 4)); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+  o.connect(g).connect(out); o.start(t); o.stop(t + d + .05);
+}
+function mstep(tr, t, i, sd) {
+  const bar = (i >> 3) % 4, st = i % 8, ch = tr.chord[bar], o = M.out;
+  if (st === 0) mnote(mtof(tr.bass[bar] - 12), t, sd * 7.5, 'triangle', .05, o);
+  if (st === 4 && !tr.pad) mnote(mtof(tr.bass[bar] - 12), t, sd * 3.5, 'triangle', .035, o);
+  if (tr.pad && st === 0) ch.slice(0, 3).forEach(m => { mnote(mtof(m), t, sd * 8, 'sine', .012, o); mnote(mtof(m) * 1.003, t, sd * 8, 'sine', .01, o); });
+  const a = tr.arp[st]; if (a >= 0) mnote(mtof(ch[a] + 12), t, sd * 1.6, 'square', tr.arpV, o);
+  if (tr.hat && st % 2 === 1) { const b = ac.createBuffer(1, 1200, ac.sampleRate), c = b.getChannelData(0); for (let k = 0; k < c.length; k++) c[k] = (Math.random() * 2 - 1) * (1 - k / c.length); const sn = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); sn.buffer = b; f.type = 'highpass'; f.frequency.value = 6000; g.gain.value = .012; sn.connect(f).connect(g).connect(o); sn.start(t); }
+  if (st === 7 && bar === 3) mnote(mtof(ch[3] + 24), t, sd * 6, 'sine', .016, o);   // колокольчик в конце круга
+}
+G.music.play = name => { if (M.track === name) return; M.track = name; M.step = 0; if (ac) M.next = ac.currentTime + .1; };
+G.music.toggle = () => {
+  M.on = !M.on; try { localStorage.setItem('paragraf-music', M.on ? 'on' : 'off'); } catch (e) {}
+  if (M.out) M.out.gain.setTargetAtTime(M.on ? .9 : 0, ac.currentTime, .1);
+  return M.on;
+};
+setInterval(() => {
+  if (!ac || ac.state !== 'running' || !M.track) return;
+  if (!M.out) { M.out = ac.createGain(); M.out.gain.value = M.on ? .9 : 0; const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400; M.out.connect(lp).connect(ac.destination); M.next = ac.currentTime + .1; }
+  const tr = TRACKS[M.track], sd = 60 / tr.bpm / 2;
+  if (M.next < ac.currentTime - .5) M.next = ac.currentTime + .05;
+  while (M.next < ac.currentTime + .3) { mstep(tr, M.next, M.step, sd); M.next += sd; M.step++; }
+}, 60);
+
+/* ---------- сочность: тряска, частицы, баннер ---------- */
+G.parts = []; G.shakeT = 0; G.shakeA = 0; G.banner = null;
+G.shake = (a, d) => { if (RM) return; G.shakeA = Math.max(G.shakeA * (G.shakeT > 0 ? 1 : 0), a); G.shakeT = Math.max(G.shakeT, d); };
+G.burst = (x, y, n, cols, sp, grav, up) => {
+  if (RM) n = Math.min(n, 4);
+  for (let k = 0; k < n; k++) { const a = Math.random() * 6.28, v = (sp || 40) * (.4 + Math.random() * .8); G.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - (up || 0), life: 0, max: .5 + Math.random() * .6, c: cols[k % cols.length], g: grav == null ? 120 : grav, s: Math.random() > .7 ? 2 : 1 }); }
+};
+G.showBanner = (text, col) => { G.banner = { text, col: col || '#f1c40f', t: 0 }; };
+function drawParts(dt) {
+  G.parts = G.parts.filter(p => (p.life += dt) < p.max);
+  for (const p of G.parts) { p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; cx.globalAlpha = Math.max(0, 1 - p.life / p.max); box(Math.round(p.x), Math.round(p.y), p.s, p.s, p.c); }
+  cx.globalAlpha = 1;
+}
+function drawBanner(dt) {
+  const b = G.banner; if (!b) return;
+  b.t += dt; if (b.t > 1.6) { G.banner = null; return; }
+  const k = Math.min(1, b.t / .18), sc = b.t < .18 ? .6 + .4 * k + Math.sin(k * Math.PI) * .25 : 1, a = b.t > 1.3 ? 1 - (b.t - 1.3) / .3 : 1;
+  cx.save(); cx.globalAlpha = a; cx.translate(VW / 2, VH / 2 - 20); cx.scale(sc, sc);
+  cx.font = '16px "Press Start 2P", monospace'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+  const w = cx.measureText(b.text).width + 20;
+  box(-w / 2 - 2, -16, w + 4, 32, '#07040d'); box(-w / 2, -14, w, 28, '#241838'); box(-w / 2, -14, w, 2, b.col); box(-w / 2, 12, w, 2, b.col);
+  cx.fillStyle = '#07040d'; cx.fillText(b.text, 1, 2); cx.fillStyle = b.col; cx.fillText(b.text, 0, 1);
+  cx.restore();
+}
+const zap0 = G.sfx.zap; G.sfx.zap = () => { zap0(); G.shake(4, .4); };
+
 /* ---------- карта ---------- */
 G.tile = (tx, ty) => (tx < 0 || ty < 0 || tx >= MW || ty >= MH) ? '#' : G.room.map[ty][tx];
 const SOLID = '#TBoSmsHRMPpKWX';
@@ -203,15 +268,19 @@ function dynamicTiles() {
   }
   if (G.doors.length) {
     const x0 = G.doors[0][0] * T, y0 = G.doors[0][1] * T, w = G.doors.length * T;
+    const op = G.R && G.R.solved ? (G.R.doorT || 0) : 0;
     if (G.R && G.R.solved) {
       const g = cx.createLinearGradient(0, y0, 0, y0 + T); g.addColorStop(0, '#000'); g.addColorStop(1, '#3a1d5c');
       cx.fillStyle = g; cx.fillRect(x0 + 1, y0 + 2, w - 2, T - 2);
-    } else {
+    }
+    if (op < 1) {
+      cx.save(); cx.beginPath(); cx.rect(x0, y0 + 2, w, T - 2); cx.clip(); cx.translate(0, -Math.round(op * (T - 2)));
       box(x0 + 1, y0 + 2, w - 2, T - 2, '#4a2f22');
       for (let x = x0 + 4; x < x0 + w - 1; x += 5) box(x, y0 + 2, 1, T - 2, '#33201a');
       box(x0 + 1, y0 + 5, w - 2, 2, '#6b7080'); box(x0 + 1, y0 + 11, w - 2, 2, '#6b7080');
       const lx = x0 + w / 2 - 3, gl = RM ? 0 : (Math.sin(t * 3) + 1) / 2;
-      box(lx, y0 + 6, 6, 6, gl > .5 ? '#c79bff' : '#b07cff'); box(lx + 1, y0 + 4, 4, 2, '#b07cff'); box(lx + 2, y0 + 8, 2, 3, '#2a1640');
+      if (!op) { box(lx, y0 + 6, 6, 6, gl > .5 ? '#c79bff' : '#b07cff'); box(lx + 1, y0 + 4, 4, 2, '#b07cff'); box(lx + 2, y0 + 8, 2, 3, '#2a1640'); }
+      cx.restore();
     }
   }
 }
@@ -266,7 +335,7 @@ G.drawMagnetOn = (tx, ty, pole, facing) => {
 G.P = { x: 0, y: 0, face: 1, walk: 0, step: 0, moving: false, running: false, puff: 0 };
 G.dust = [];
 G.updatePlayer = dt => {
-  const P = G.P; P.moving = false;
+  const P = G.P; P.moving = false; if (P.hop > 0) P.hop = Math.max(0, P.hop - dt);
   if (G.ui || !G.playing || G.fadeA > 0) return;
   let vx = G.keys.r - G.keys.l, vy = G.keys.d - G.keys.u;
   if (!vx && !vy) return;
@@ -275,6 +344,7 @@ G.updatePlayer = dt => {
   if (vx) { P.face = Math.sign(vx); if (G.freeAt(P.x + vx, P.y)) P.x += vx; }
   if (vy && G.freeAt(P.x, P.y + vy)) P.y += vy;
   P.moving = true; P.walk += dt * (P.running ? 1.7 : 1); P.step -= dt;
+  if (!P.running && !RM && Math.random() < dt * 3) G.dust.push({ x: P.x - P.face * 3, y: P.y, t: .15 });
   if (P.step <= 0) { P.step = P.running ? .17 : .3; G.sfx.step(); }
   if (P.running && !RM) { P.puff -= dt; if (P.puff <= 0) { P.puff = .07; G.dust.push({ x: P.x - P.face * 4, y: P.y, t: 0 }); } }
 };
@@ -283,8 +353,9 @@ G.drawDust = dt => {
   for (const d of G.dust) { const k = d.t / .35, r = 1 + Math.round(k * 2); box(Math.round(d.x - r), Math.round(d.y - 1 - k * 4), r * 2, r, `rgba(200,190,220,${.35 * (1 - k)})`); }
 };
 G.drawPlayer = () => {
-  const P = G.P, x = Math.round(P.x), y = Math.round(P.y), fr = P.moving ? Math.floor(P.walk * 8) % 2 : 0;
-  G.drawShadow(x, y + 1, 10);
+  const P = G.P, x = Math.round(P.x), fr = P.moving ? Math.floor(P.walk * 8) % 2 : 0;
+  const hop = P.hop > 0 ? Math.round(Math.sin(P.hop / .18 * Math.PI) * 3) : 0, y = Math.round(P.y) - hop;
+  G.drawShadow(x, Math.round(P.y) + 1, hop ? 8 : 10);
   cx.save(); if (P.face < 0) { cx.translate(x * 2, 0); cx.scale(-1, 1); }
   cx.drawImage(G.HERO[fr], x - 6, y - 13); cx.restore();
   if (G.room.carryDraw) G.room.carryDraw(G.R, x, y - 13);
@@ -321,7 +392,10 @@ G.act = key => {
   if (G.ui) { if (key === 'E') G.uiNext(); return; }
   if (!G.playing || !G.R || G.R.sim) return;
   const t = G.target(key);
-  if (t) { t.act(); G.refresh(); }
+  if (t) {
+    t.act(); G.refresh(); G.P.hop = .18;
+    if (!t.noPrompt) G.burst(t.x, t.y, key === 'F' ? 10 : 8, key === 'F' ? ['#c9b48a', '#8a7a5c', '#e8dcc0'] : ['#fff3a0', '#f1c40f', '#ffffff'], key === 'F' ? 30 : 45, key === 'F' ? 60 : -20, key === 'F' ? 10 : 15);
+  }
   else if (key === 'F' && G.target('E')) G.toast('F — положить. Взять — клавиша E');
   else if (key === 'E' && G.target('F')) G.toast('E — взять. Положить — клавиша F');
 };
@@ -349,8 +423,16 @@ function prompt() {
 }
 G.render = () => {
   cx.setTransform(1, 0, 0, 1, 0, 0);
-  cx.drawImage(G.mapCanvas, 0, 0);
-  cx.translate(G.OX, G.OY);
+  const dt = G.dt || 0;
+  if (G.shakeT > 0) G.shakeT = Math.max(0, G.shakeT - dt);
+  const sh = G.shakeT > 0 ? G.shakeA * Math.min(1, G.shakeT * 4) : 0, sx = Math.round((Math.random() * 2 - 1) * sh), sy = Math.round((Math.random() * 2 - 1) * sh);
+  if (G.R && G.R.solved && (G.R.doorT || 0) < 1) {
+    const was = G.R.doorT || 0; G.R.doorT = Math.min(1, was + dt * 1.1);
+    if (G.doors.length && Math.random() < .5) G.burst(G.doors[0][0] * T + Math.random() * G.doors.length * T, T + 2, 1, ['#8a7a9c', '#5a4a6c'], 15, 30);
+  }
+  if (sh) { cx.fillStyle = '#07040d'; cx.fillRect(0, 0, G.CW, G.CH); }
+  cx.drawImage(G.mapCanvas, sx, sy);
+  cx.translate(G.OX + sx, G.OY + sy);
   dynamicTiles();
   if (G.room.drawUnder) G.room.drawUnder(G.R);
   G.drawDust(G.dt || 0);
@@ -360,7 +442,9 @@ G.render = () => {
   objs.sort((a, b) => a[0] - b[0]).forEach(o => o[1]());
   if (G.room.drawOver) G.room.drawOver(G.R);
   lighting();
+  drawParts(dt);
   prompt();
+  drawBanner(dt);
   if (G.fadeA > 0) { cx.fillStyle = `rgba(5,2,10,${G.fadeA})`; cx.fillRect(-G.OX, -G.OY, G.CW, G.CH); }
   cx.setTransform(1, 0, 0, 1, 0, 0);
 };
@@ -378,9 +462,10 @@ function showLine() {
 G.uiNext = () => {
   const u = G.ui; if (!u) return;
   if (u.t === 'dlg') { u.i++; if (u.i >= u.lines.length) { G.closeUI(); u.done && u.done(); } else showLine(); }
+  else if (u.t === 'cut') G.story.next();
   else if (u.go) u.go();
 };
-md.addEventListener('click', () => { if (G.ui && G.ui.t === 'dlg') G.uiNext(); });
+md.addEventListener('click', e => { if (G.ui && (G.ui.t === 'dlg' || G.ui.t === 'cut') && !e.target.closest('button')) G.uiNext(); });
 G.card = (html, btn, go, paper) => {
   G.ui = { t: 'card', go: () => { G.closeUI(); go && go(); } };
   md.className = 'on card';
@@ -433,6 +518,7 @@ addEventListener('keydown', e => {
   const k = KM[e.code];
   if (k) { G.keys[k] = 1; e.preventDefault(); G.au(); }
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') G.keys.run = 1;
+  if (e.code === 'KeyM' && !e.repeat) { G.au(); G.setMusicBtn(G.music.toggle()); }
   if (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); G.au(); if (!e.repeat) G.act('E'); }
   if (e.code === 'KeyF') { e.preventDefault(); G.au(); if (!e.repeat) G.act('F'); }
   if (e.code === 'Escape') { if (G.ui && G.ui.t === 'panel') G.ui.go(); else if (G.book && G.book.isOpen()) G.book.toggle(false); }

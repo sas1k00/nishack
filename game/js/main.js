@@ -1,7 +1,7 @@
 /* Порядок игры: титул → вопросы до → 5 комнат → вопросы после → итог. И главный цикл. */
 {
 const T = G.T;
-const fresh = () => ({ phase: 'title', room: 0, pages: {}, tab: null, pre: null, post: null, scrolls: {} });
+const fresh = () => ({ phase: 'title', room: 0, pages: {}, tab: null, pre: null, post: null, scrolls: {}, stars: {} });
 G.S = fresh();
 
 G.loadRoom = i => {
@@ -9,7 +9,7 @@ G.loadRoom = i => {
   G.room = G.ROOMS[i];
   G.R = Object.assign({ fails: 0, solved: false, pred: null, sim: false, cool: 0, inv: {} }, G.room.init());
   const [sx, sy] = G.room.start; G.P.x = sx * T + 8; G.P.y = sy * T + 12; G.P.face = 1;
-  G.bake(); G.playing = false; G.book.toggle(false); G.refresh();
+  G.bake(); G.playing = false; G.book.toggle(false); G.refresh(); G.music.play(G.room.music || 'dungeon'); G.parts = []; G.banner = null;
   G.dialog(G.room.intro, () => askGuess(() => { G.playing = true; const tb = matchMedia('(pointer:coarse)').matches ? 'Кнопка «Учебник»' : 'Учебник (Tab)', run = matchMedia('(pointer:coarse)').matches ? 'кнопка «Запуск»' : 'R'; const tip = G.room.openBook ? 'Настрой законы в учебнике' : G.room.run ? 'Запуск опыта — ' + run : i === 0 ? tb + ': задание и страницы' : ''; if (tip) G.toast(tip, 4); if (G.room.openBook) G.book.toggle(true); G.refresh(); }));
 };
 
@@ -31,20 +31,27 @@ function finishRun(res) {
   const pm = '';
   if (res.next) { G.toast(res.msg + pm, 6); G.sfx.win(); R.cool = 1.3; G.refresh(); return; }
   if (res.ok) { G.toast('Получилось!' + pm); G.solve(); }
-  else { R.fails++; G.sfx.fail(); const h = room.hint ? room.hint(R) : ''; G.toast(res.msg + pm + (h ? ' ' + h : ''), 7); R.cool = 1.3; }
+  else { R.fails++; R.allFails = (R.allFails || 0) + 1; G.sfx.fail(); G.shake(2, .25); const h = room.hint ? room.hint(R) : ''; G.toast(res.msg + pm + (h ? ' ' + h : ''), 7); R.cool = 1.3; }
   G.refresh();
 }
 
 G.solve = () => {
   const R = G.R, room = G.room;
   if (R.solved) return;
-  R.solved = true; G.playing = false; G.sfx.win(); setTimeout(() => G.sfx.door(), 500);
-  let html = room.page(R);
+  R.solved = true; R.doorT = 0; G.playing = false; G.sfx.win(); setTimeout(() => G.sfx.door(), 500);
+  // звёзды: 3 — без ошибок, 2 — до двух ошибок, 1 — больше
+  const miss = room.law === 'lever' ? (R.hint || 0) : (R.allFails || 0), stars = miss === 0 ? 3 : miss <= 2 ? 2 : 1;
+  G.S.stars[G.S.room] = Math.max(G.S.stars[G.S.room] || 0, stars);
+  G.shake(2, .3); G.showBanner(room.law ? 'ЗАКОН ОТКРЫТ!' : 'ЭКЗАМЕН СДАН!');
+  const conf = ['#f1c40f', '#b07cff', '#5fe08a', '#4fa3ff', '#ff6b5b', '#ffffff'];
+  G.burst(G.P.x, G.P.y - 10, 40, conf, 90, 140, 60);
+  if (G.doors.length) G.burst(G.doors[0][0] * T + G.doors.length * 8, T + 8, 30, conf, 70, 100, 30);
+  let html = `<div class="stars" aria-label="Звёзд: ${stars} из 3">${'★'.repeat(stars)}<span>${'★'.repeat(3 - stars)}</span></div>` + room.page(R);
   const g = room.guess;
   if (g && R.guess != null) html += `<div class="mine"><b>Твоя догадка в начале:</b> «${g.opts[R.guess]}» — ${R.guess === g.r ? 'верно!' : `на самом деле «${g.opts[g.r]}».`} ${g.why}</div>`;
   if (room.law) { G.S.pages[room.law] = html; G.S.tab = room.law; html += '<p><i>Страница записана в учебник.</i></p>'; }
   G.refresh();
-  setTimeout(() => G.card(html, 'Дальше', () => { G.playing = true; G.toast('Дверь открыта — иди к ней'); }, true), 650);
+  setTimeout(() => G.card(html, 'Дальше', () => { G.playing = true; G.toast('Дверь открыта — иди к ней'); }, true), 1300);
 };
 
 let fade = null;
@@ -57,12 +64,14 @@ G.next = () => {
 function title() {
   G.S.phase = 'title'; G.room = G.ROOMS[0]; G.R = Object.assign({ fails: 0, solved: false, inv: {} }, G.room.init());
   G.P.x = G.room.start[0] * T + 8; G.P.y = G.room.start[1] * T + 12; G.bake(); G.playing = false; G.refresh();
-  G.card('<h3>Параграф. Подземелье законов</h3><p>Ты заперт внутри учебника физики. В каждой комнате — закрытая дверь и закон, который её открывает.</p><p>Никто не объяснит закон заранее: попробуй, ошибись, догадайся. Учебник запишет всё, что ты открыл.</p>', 'Начать', () =>
+  G.music.play('calm');
+  G.card('<h3>Параграф. Подземелье законов</h3><p>Игра, в которой физику не зубрят, а открывают. В каждой комнате — закрытая дверь и закон, который её открывает.</p><p class="note">Музыка: клавиша M или кнопка ♪. Совет: кнопка «⛶ Экран» — на весь экран.</p>', 'Начать', () => G.story.play(() =>
     G.card(`<h3>Сначала ${G.TESTS.pre.length} вопросов</h3>`+'<p>Это не на оценку. В конце будут похожие вопросы — так видно, чему научила игра.</p>', 'Поехали', () =>
-      G.runTest('pre', r => { G.S.pre = r; G.loadRoom(0); }), true), false);
+      G.runTest('pre', r => { G.S.pre = r; G.loadRoom(0); }), true)), false);
 }
 function finish() {
   G.S.phase = 'done'; G.playing = false;
+  G.music.play('calm');
   G.card('<h3>Ты выбрался из учебника!</h3><p>Все страницы записаны. Ещё ' + G.TESTS.post.length + ' вопросов — посмотрим, что изменилось.</p>', 'Дальше', () =>
     G.runTest('post', r => { G.S.post = r; results(); }), true);
 }
@@ -70,7 +79,7 @@ function results() {
   const S = G.S, pre = S.pre || [], post = S.post || [], cnt = a => a.filter(Boolean).length;
   const mark = v => v ? '<span class="ok">верно</span>' : '<span class="no">неверно</span>';
   const rows = G.TESTS.pre.map((q, i) => `<tr><td>${q.t}</td><td>${mark(pre[i])}</td><td>${mark(post[i])}</td></tr>`).join('');
-  G.card(`<h3>Итог</h3><p>До игры: <b>${cnt(pre)} из ${pre.length}</b> · После игры: <b>${cnt(post)} из ${post.length}</b></p><table class="res"><tr><th>Тема</th><th>До</th><th>После</th></tr>${rows}</table><p>Свитков найдено: <b>${Object.keys(S.scrolls || {}).length} из ${G.ROOMS.filter(r => r.scroll).length}</b></p><p>Для защиты: соберите такие итоги с 5–10 одноклассников.</p>`, 'Играть снова', () => { G.S = fresh(); title(); }, true);
+  G.card(`<h3>Итог</h3><p>До игры: <b>${cnt(pre)} из ${pre.length}</b> · После игры: <b>${cnt(post)} из ${post.length}</b></p><table class="res"><tr><th>Тема</th><th>До</th><th>После</th></tr>${rows}</table><p>Звёзд: <b>${Object.values(S.stars || {}).reduce((a, b) => a + b, 0)} из ${G.ROOMS.length * 3}</b> · Свитков найдено: <b>${Object.keys(S.scrolls || {}).length} из ${G.ROOMS.filter(r => r.scroll).length}</b></p><p>Для защиты: соберите такие итоги с 5–10 одноклассников.</p>`, 'Играть снова', () => { G.S = fresh(); title(); }, true);
 }
 
 /* ---------- главный цикл ---------- */
@@ -79,7 +88,8 @@ function frame(t) {
   const dt = Math.min(.05, Math.max(0, (t - lt) / 1000)); lt = t; G.time += dt; G.dt = dt;
   const R = G.R, room = G.room;
   G.updatePlayer(dt);
-  if (room && R) {
+  if (G.S.phase === 'cut') G.story.frame(dt);
+  else if (room && R) {
     if (room.update && G.S.phase === 'play') room.update(R, dt);
     if (R.sim && room.simUpdate) { const res = room.simUpdate(R, dt); if (res) { R.sim = false; finishRun(res); } }
     if (R.cool > 0) { R.cool -= dt; if (R.cool <= 0) { R.cool = 0; room.reset && room.reset(R); G.refresh(); } }
