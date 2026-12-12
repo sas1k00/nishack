@@ -70,7 +70,7 @@ function results() {
 /* ---------- главный цикл ---------- */
 let lt = performance.now();
 function frame(t) {
-  const dt = Math.min(.05, Math.max(0, (t - lt) / 1000)); lt = t; G.time += dt;
+  const dt = Math.min(.05, Math.max(0, (t - lt) / 1000)); lt = t; G.time += dt; G.dt = dt;
   const R = G.R, room = G.room;
   G.updatePlayer(dt);
   if (room && R) {

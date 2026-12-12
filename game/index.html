@@ -14,14 +14,15 @@
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.55 "PT Sans",system-ui,sans-serif;overflow-x:clip}
-.band{padding-block:clamp(16px,2.6vw,32px);padding-left:max(3vw,16px);padding-right:max(3vw,16px)}
-.wrap{max-width:1320px;margin:0 auto}
-h1{font:400 clamp(18px,2.8vw,32px)/1.3 "Press Start 2P","PT Sans",sans-serif;margin:0}
+.band{padding-block:clamp(10px,1.6vw,20px);padding-left:max(2vw,12px);padding-right:max(2vw,12px)}
+.wrap{max-width:1900px;margin:0 auto}
+h1{font:400 clamp(15px,1.8vw,24px)/1.3 "Press Start 2P","PT Sans",sans-serif;margin:0}
 h1 span{color:var(--vio)}
-.top p{margin:.35em 0 0;color:var(--mut);max-width:72ch}
+.top .wrap{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 20px}
+.top p{margin:0;color:var(--mut);max-width:72ch;font-size:15px}
 main.band{padding-top:0}
-.play{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:18px;align-items:start}
-@media(max-width:900px){.play{grid-template-columns:minmax(0,1fr)}}
+.play{display:grid;grid-template-columns:minmax(0,calc((100svh - 150px) * 384 / 224)) clamp(270px,22vw,340px);justify-content:center;gap:16px;align-items:start}
+@media(max-width:900px){.play{grid-template-columns:minmax(0,1fr)}.book{position:relative;top:0;max-height:none}}
 .screen{position:relative;border:4px solid var(--frame);border-radius:6px;box-shadow:0 0 0 3px #3a2558,0 22px 44px rgba(0,0,0,.55);background:#000;overflow:hidden}
 #g{display:block;width:100%;aspect-ratio:384/224;image-rendering:pixelated;image-rendering:crisp-edges}
 .hud{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:10px;min-height:26px;font-size:15px}
@@ -55,7 +56,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 table.res{border-collapse:collapse;width:100%;margin:8px 0;font-size:15px}
 table.res td,table.res th{border-bottom:1px solid #d8cdb8;padding:6px 8px;text-align:left}
 .ok{color:#2f7d3a;font-weight:700}.no{color:#b03a2e;font-weight:700}
-.book{position:relative;background:var(--paper);color:var(--print);border-radius:4px 8px 8px 4px;padding:16px 18px 18px;box-shadow:inset 6px 0 10px -6px rgba(60,40,20,.35),0 22px 44px rgba(0,0,0,.5)}
+.book{position:sticky;top:10px;max-height:calc(100svh - 20px);overflow:auto;font-size:15px;background:var(--paper);color:var(--print);border-radius:4px 8px 8px 4px;padding:12px 14px 14px;box-shadow:inset 6px 0 10px -6px rgba(60,40,20,.35),0 22px 44px rgba(0,0,0,.5)}
 .book .run{margin:0;font-style:italic;color:#77727f;font-size:14px;border-bottom:1px solid #d9d1c1;padding-bottom:6px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .tabs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}
 .tabs button{min-height:36px;font-size:14px;padding:0 10px;background:#ece4d3;color:var(--print);border:1.5px solid #cfc4ae}
@@ -74,6 +75,14 @@ table.res td,table.res th{border-bottom:1px solid #d8cdb8;padding:6px 8px;text-a
 #ctl .val{font-weight:700;min-width:5.5em}
 #ctl .note{color:#6c6676;font-size:14px;margin:6px 0 0}
 #fig{display:block;width:100%;height:170px}
+#tags{position:absolute;inset:0;pointer-events:none}
+.tag{position:absolute;transform:translate(-50%,-100%);background:rgba(10,6,18,.85);border:1.5px solid var(--gold);color:#fff3c4;font:700 clamp(11px,1.15vw,14px)/1.2 "PT Sans",sans-serif;padding:2px 7px;border-radius:4px;white-space:nowrap}
+.tag.below{transform:translate(-50%,0)}
+.tag.side{transform:translate(0,-50%)}
+.box .big{font-weight:700;font-size:20px;min-width:6em;text-align:center}
+.box .q{margin:.8em 0 0}
+.box .note{color:#6c6676;font-size:14px}
+.box.paper button.sel{background:#f1c40f;color:#1f1b26;border-color:#b8940b}
 .bars{display:grid;gap:6px;margin-top:6px;font-size:14px}
 .bars div{display:grid;grid-template-columns:9.5em minmax(0,1fr);align-items:center;gap:8px}
 .bars i{height:12px;background:#e7dfcf;border-radius:3px;overflow:hidden}
@@ -84,13 +93,13 @@ table.res td,table.res th{border-bottom:1px solid #d8cdb8;padding:6px 8px;text-a
 .page h3{font:700 18px/1.2 "PT Sans",sans-serif;margin:0 0 4px}
 .page p{margin:.3em 0}
 .page .fml{font-size:22px;margin:6px 0}
-.pad{display:none;grid-template-columns:repeat(3,58px) 1fr 1fr;grid-template-rows:repeat(2,50px);gap:8px;margin-top:10px}
+.pad{display:none;grid-template-columns:repeat(3,54px) repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,46px);gap:8px;margin-top:10px}
 .pad button{padding:0;font-size:20px;touch-action:none;user-select:none;-webkit-user-select:none}
-.pad .u{grid-column:2;grid-row:1}.pad .l{grid-column:1;grid-row:2}.pad .d{grid-column:2;grid-row:2}.pad .r{grid-column:3;grid-row:2}
-.pad .a{grid-column:4;grid-row:1/3;background:#7a2b2b}.pad .f{grid-column:5;grid-row:1/3;background:#5b2fa8;font-size:16px}
+.pad .u{grid-column:2;grid-row:1}.pad .l{grid-column:1;grid-row:2}.pad .d{grid-column:2;grid-row:2}.pad .r{grid-column:3;grid-row:2}.pad .s{grid-column:1/4;grid-row:3;font-size:15px}.pad .s.sel{background:#f1c40f;color:#1f1b26}
+.pad .a{grid-column:4;grid-row:1/3;background:#7a2b2b;font-size:16px}.pad .p{grid-column:5;grid-row:1/3;background:#8a6a10;font-size:16px}.pad .f{grid-column:4/6;grid-row:3;background:#5b2fa8;font-size:16px}
 @media (pointer:coarse){.pad{display:grid}}
-.notes .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:18px 44px}
-.notes h2{font:400 15px/1.4 "Press Start 2P","PT Sans",sans-serif;margin:0 0 8px;color:var(--vio)}
+.notes{padding-top:0;font-size:15px;color:var(--mut)}
+.notes summary{cursor:pointer;font-weight:700;color:var(--vio);min-height:32px}
 .notes ul{margin:0;padding-left:1.2em}
 .notes li{margin:.25em 0}
 .notes code{color:var(--gold)}
@@ -106,18 +115,21 @@ table.res td,table.res th{border-bottom:1px solid #d8cdb8;padding:6px 8px;text-a
   <div>
     <div class="screen">
       <canvas id="g" aria-label="Игровое поле: комната подземелья"></canvas>
+      <div id="tags"></div>
       <div id="toast"></div>
       <div id="modal"></div>
     </div>
     <div class="hud"><span id="hint"></span><span id="inv"></span></div>
-    <p class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> или стрелки — идти · <kbd>E</kbd> или пробел — действие · <kbd>F</kbd> — запуск</p>
+    <p class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> — идти · <kbd>Shift</kbd> — бег · <kbd>E</kbd> — взять, вынуть, открыть · <kbd>F</kbd> — положить, поставить · <kbd>R</kbd> — запуск</p>
     <div class="pad">
       <button class="u" data-k="u" aria-label="Вверх">↑</button>
       <button class="l" data-k="l" aria-label="Влево">←</button>
       <button class="d" data-k="d" aria-label="Вниз">↓</button>
       <button class="r" data-k="r" aria-label="Вправо">→</button>
-      <button class="a" data-k="act">E</button>
-      <button class="f" data-k="run">Запуск</button>
+      <button class="s" data-k="dash">Бег</button>
+      <button class="a" data-k="act">E<br>взять</button>
+      <button class="p" data-k="put">F<br>положить</button>
+      <button class="f" data-k="sim">Запуск</button>
     </div>
   </div>
 
@@ -131,25 +143,16 @@ table.res td,table.res th{border-bottom:1px solid #d8cdb8;padding:6px 8px;text-a
   </aside>
 </div></main>
 
-<section class="band notes"><div class="wrap cols">
-  <div>
-    <h2>Как играть</h2>
+<section class="band notes"><div class="wrap">
+  <details>
+    <summary>Как играть</summary>
     <ul>
       <li>В каждой комнате закрыта дверь. Найди предметы, расставь их и открой дверь.</li>
-      <li>Где есть кнопка «Запуск», сначала предскажи результат, потом запускай.</li>
-      <li>Открытый закон записывается в учебник и пригодится на экзамене главы.</li>
+      <li><b>E</b> — взять или вынуть, <b>F</b> — положить или поставить, <b>Shift</b> — бег.</li>
+      <li>Где есть «Запуск», сначала выбери предсказание в учебнике, потом запускай (<b>R</b>).</li>
       <li>В начале и в конце по 4 вопроса: так видно, чему научила игра.</li>
     </ul>
-  </div>
-  <div>
-    <h2>Для команды</h2>
-    <ul>
-      <li><code>js/core.js</code> — экран, графика, звук, ввод, окна.</li>
-      <li><code>js/rooms.js</code> — пять комнат, каждая отдельным объектом.</li>
-      <li><code>js/book.js</code> — учебник и вопросы до и после.</li>
-      <li><code>js/main.js</code> — порядок игры и главный цикл. Подробности в README.</li>
-    </ul>
-  </div>
+  </details>
 </div></section>
 
 <script src="js/core.js"></script>

@@ -24,7 +24,7 @@ G.book = {
       }
       const need = room.predict && R.pred == null;
       const busy = R.sim || R.cool > 0;
-      h += `<div class="grp"><div class="row"><button class="run" data-a="run" ${need || busy ? 'disabled' : ''}>Запуск · F</button><span class="note">${need ? 'Сначала выбери предсказание' : R.fails ? `Попыток было: ${R.fails}` : 'Попыток: пока ни одной'}</span></div></div>`;
+      h += `<div class="grp"><div class="row"><button class="run" data-a="run" ${need || busy ? 'disabled' : ''}>Запуск · R</button><span class="note">${need ? 'Сначала выбери предсказание' : R.fails ? `Попыток было: ${R.fails}` : 'Попыток: пока ни одной'}</span></div></div>`;
     }
     $('ctl').innerHTML = h;
   }

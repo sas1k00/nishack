@@ -23,7 +23,7 @@ const BODY = ["....kkkk....", "...krrrrk...", "..krrrrrrk..", ".krrRRRRrrk.", ".
 G.HERO = [G.spr([...BODY, "..kRk..kRk..", "..kkk..kkk.."]), G.spr([...BODY, "...kRkkRk...", "...kkkkkk..."])];
 
 /* ---------- пиксельный шрифт 3×5 ---------- */
-const FONT = { '0': '111101101101111', '1': '010110010010111', '2': '111001111100111', '3': '111001111001111', '4': '101101111001001', '5': '111100111001111', '6': '111100111101111', '7': '111001001001001', '8': '111101111101111', '9': '111101111001111', 'E': '111100111100111', 'N': '101111111101101', 'S': '111100111001111' };
+const FONT = { '0': '111101101101111', '1': '010110010010111', '2': '111001111100111', '3': '111001111001111', '4': '101101111001001', '5': '111100111001111', '6': '111100111101111', '7': '111001001001001', '8': '111101111101111', '9': '111101111001111', 'E': '111100111100111', 'F': '111100111100100', 'N': '101111111101101', 'S': '111100111001111', 'U': '101101101101111', 'R': '110101110101101', 'П': '111101101101101', 'У': '101101111001111', 'Л': '011101101101101', 'Ь': '100100111101111', 'Т': '111010010010010' };
 G.txt = (s, x, y, col) => {
   cx.fillStyle = col;
   [...String(s)].forEach((ch, n) => { const f = FONT[ch]; if (!f) return; for (let k = 0; k < 15; k++) if (f[k] === '1') cx.fillRect(x + n * 4 + k % 3, y + (k / 3 | 0), 1, 1); });
@@ -52,7 +52,7 @@ G.sfx = {
 
 /* ---------- карта ---------- */
 G.tile = (tx, ty) => (tx < 0 || ty < 0 || tx >= MW || ty >= MH) ? '#' : G.room.map[ty][tx];
-const SOLID = '#TBoSmsHRMPp';
+const SOLID = '#TBoSmsHRMPpK';
 G.blocked = (tx, ty) => {
   const c = G.tile(tx, ty);
   if (SOLID.includes(c)) return true;
@@ -110,6 +110,7 @@ function bakeTile(c, tx, ty) {
   if (c === 'H') { box(x + 1, y + 2, 14, 12, '#140f1f'); box(x + 2, y + 3, 12, 10, '#2b2f3d'); }
   if (c === 'R') { box(x + 1, y + 2, 14, 12, '#140f1f'); box(x + 2, y + 3, 12, 10, '#3b2f28'); }
   if (c === 'M') { box(x + 1, y + 1, 14, 14, '#140f1f'); box(x + 2, y + 2, 12, 12, '#4d5366'); }
+  if (c === 'K') { box(x + 1, y + 12, 15, 4, 'rgba(0,0,0,.35)'); box(x, y - 3, T, 16, '#140f1f'); box(x + 1, y - 2, 14, 14, '#3f4558'); box(x + 1, y - 2, 14, 1, '#6a7188'); box(x + 2, y - 1, 12, 6, '#0b2418'); box(x + 3, y + 7, 3, 3, '#f1c40f'); box(x + 10, y + 7, 3, 3, '#c0392b'); box(x + 2, y + 12, 2, 2, '#140f1f'); box(x + 12, y + 12, 2, 2, '#140f1f'); }
 }
 G.bake = () => {
   const c = document.createElement('canvas'); c.width = VW; c.height = VH;
@@ -197,17 +198,24 @@ G.drawMagnetOn = (tx, ty, pole, facing) => {
 };
 
 /* ---------- игрок ---------- */
-G.P = { x: 0, y: 0, face: 1, walk: 0, step: 0, moving: false };
+G.P = { x: 0, y: 0, face: 1, walk: 0, step: 0, moving: false, running: false, puff: 0 };
+G.dust = [];
 G.updatePlayer = dt => {
   const P = G.P; P.moving = false;
   if (G.ui || !G.playing || G.fadeA > 0) return;
   let vx = G.keys.r - G.keys.l, vy = G.keys.d - G.keys.u;
   if (!vx && !vy) return;
-  const L = Math.hypot(vx, vy); vx = vx / L * 74 * dt; vy = vy / L * 74 * dt;
+  P.running = !!G.keys.run;
+  const L = Math.hypot(vx, vy), sp = P.running ? 128 : 74; vx = vx / L * sp * dt; vy = vy / L * sp * dt;
   if (vx) { P.face = Math.sign(vx); if (G.freeAt(P.x + vx, P.y)) P.x += vx; }
   if (vy && G.freeAt(P.x, P.y + vy)) P.y += vy;
-  P.moving = true; P.walk += dt; P.step -= dt;
-  if (P.step <= 0) { P.step = .3; G.sfx.step(); }
+  P.moving = true; P.walk += dt * (P.running ? 1.7 : 1); P.step -= dt;
+  if (P.step <= 0) { P.step = P.running ? .17 : .3; G.sfx.step(); }
+  if (P.running && !RM) { P.puff -= dt; if (P.puff <= 0) { P.puff = .07; G.dust.push({ x: P.x - P.face * 4, y: P.y, t: 0 }); } }
+};
+G.drawDust = dt => {
+  G.dust = G.dust.filter(d => (d.t += dt) < .35);
+  for (const d of G.dust) { const k = d.t / .35, r = 1 + Math.round(k * 2); box(Math.round(d.x - r), Math.round(d.y - 1 - k * 4), r * 2, r, `rgba(200,190,220,${.35 * (1 - k)})`); }
 };
 G.drawPlayer = () => {
   const P = G.P, x = Math.round(P.x), y = Math.round(P.y), fr = P.moving ? Math.floor(P.walk * 8) % 2 : 0;
@@ -218,16 +226,21 @@ G.drawPlayer = () => {
 };
 
 /* ---------- цели для кнопки E ---------- */
-G.target = () => {
+// У цели есть key: 'E' — взять или использовать (по умолчанию), 'F' — положить или поставить.
+G.target = key => {
   if (!G.R || !G.room.targets || G.R.sim) return null;
   const X = G.P.x, Y = G.P.y - 4; let best = null, bd = 1e9;
-  for (const t of G.room.targets(G.R)) { const d = Math.hypot(t.x - X, t.y - Y); if (d < (t.r || 16) && d < bd) { bd = d; best = t; } }
+  for (const t of G.room.targets(G.R)) { if ((t.key || 'E') !== key) continue; const d = Math.hypot(t.x - X, t.y - Y); if (d < (t.r || 16) && d < bd) { bd = d; best = t; } }
   return best;
 };
-G.act = () => {
-  if (G.ui) return G.uiNext();
+G.act = key => {
+  key = key || 'E';
+  if (G.ui) { if (key === 'E') G.uiNext(); return; }
   if (!G.playing || !G.R || G.R.sim) return;
-  const t = G.target(); if (t) { t.act(); G.refresh(); }
+  const t = G.target(key);
+  if (t) { t.act(); G.refresh(); }
+  else if (key === 'F' && G.target('E')) G.toast('F — положить. Взять — клавиша E');
+  else if (key === 'E' && G.target('F')) G.toast('E — взять. Положить — клавиша F');
 };
 
 /* ---------- свет ---------- */
@@ -244,14 +257,16 @@ function lighting() {
 }
 function prompt() {
   if (G.ui || !G.playing) return;
-  const t = G.target(); if (!t || t.noPrompt) return;
-  const b = RM ? 0 : Math.round(Math.sin(G.time * 6)), x = Math.round(t.x) - 5, y = Math.round(t.y) - 18 + b;
-  box(x - 1, y - 1, 11, 11, '#140f1f'); box(x, y, 9, 9, '#fff'); G.txt('E', x + 3, y + 2, '#140f1f');
+  const e = G.target('E'), f = G.target('F'), b = RM ? 0 : Math.round(Math.sin(G.time * 6));
+  const badge = (t, k, dx, bg) => { if (!t || t.noPrompt) return; const x = Math.round(t.x) - 5 + dx, y = Math.round(t.y) - 18 + b; box(x - 1, y - 1, 11, 11, '#140f1f'); box(x, y, 9, 9, bg); G.txt(k, x + 3, y + 2, '#140f1f'); };
+  const both = e && f && !e.noPrompt && !f.noPrompt && Math.hypot(e.x - f.x, e.y - f.y) < 14;
+  badge(e, 'E', both ? -6 : 0, '#fff'); badge(f, 'F', both ? 6 : 0, '#f1c40f');
 }
 G.render = () => {
   cx.drawImage(G.mapCanvas, 0, 0);
   dynamicTiles();
   if (G.room.drawUnder) G.room.drawUnder(G.R);
+  G.drawDust(G.dt || 0);
   const objs = G.room.objects ? G.room.objects(G.R) : [];
   objs.push([G.P.y, G.drawPlayer]);
   objs.sort((a, b) => a[0] - b[0]).forEach(o => o[1]());
@@ -263,7 +278,7 @@ G.render = () => {
 
 /* ---------- окна, диалоги, подсказки ---------- */
 const md = $('modal');
-G.closeUI = () => { G.ui = null; md.className = ''; md.innerHTML = ''; };
+G.closeUI = () => { G.ui = null; md.className = ''; md.innerHTML = ''; md.onclick = null; };
 G.dialog = (lines, done) => { G.ui = { t: 'dlg', lines, i: 0, done }; showLine(); };
 function showLine() {
   const [w, s] = G.ui.lines[G.ui.i];
@@ -274,7 +289,7 @@ function showLine() {
 G.uiNext = () => {
   const u = G.ui; if (!u) return;
   if (u.t === 'dlg') { u.i++; if (u.i >= u.lines.length) { G.closeUI(); u.done && u.done(); } else showLine(); }
-  else if (u.t === 'card' && u.go) u.go();
+  else if (u.go) u.go();
 };
 md.addEventListener('click', () => { if (G.ui && G.ui.t === 'dlg') G.uiNext(); });
 G.card = (html, btn, go, paper) => {
@@ -289,34 +304,62 @@ G.ask = (html, opts, done, paper) => {
   md.innerHTML = `<div class="box${paper ? ' paper' : ''}">${html}<div class="opts">${opts.map((o, i) => `<button data-i="${i}">${o}</button>`).join('')}</div></div>`;
   md.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { G.au(); G.closeUI(); done(+b.dataset.i); });
 };
+// Пульт: окно с кнопками, которое остаётся открытым. render() — HTML, кнопки с data-p и data-v вызывают pick(p, v).
+G.panel = (render, pick) => {
+  G.ui = { t: 'panel', go: () => { G.closeUI(); G.refresh(); } };
+  const draw = () => {
+    md.className = 'on card';
+    md.innerHTML = `<div class="box paper">${render()}<div class="opts"><button id="mbtn">Готово · E</button></div></div>`;
+    $('mbtn').onclick = () => G.ui && G.ui.go();
+  };
+  md.onclick = e => { const b = e.target.closest('[data-p]'); if (!b || b.disabled) return; G.au(); pick(b.dataset.p, b.dataset.v); G.sfx.blip(); draw(); G.refresh(); };
+  draw();
+};
 let tt = 0;
 G.toast = (s, sec) => { const t = $('toast'); t.textContent = s; t.classList.add('on'); tt = sec || 3.2; };
 G.tickToast = dt => { if (tt > 0) { tt -= dt; if (tt <= 0) $('toast').classList.remove('on'); } };
-let lastHint = '', lastInv = '';
+let lastHint = '', lastInv = '', lastTags = '';
 G.hud = () => {
-  const t = G.playing && !G.ui ? G.target() : null;
-  const h = t && t.label ? `E — ${t.label}` : '';
+  const on = G.playing && !G.ui, e = on ? G.target('E') : null, f = on ? G.target('F') : null;
+  const h = [e && e.label && `E — ${e.label}`, f && f.label && `F — ${f.label}`].filter(Boolean).join(' · ');
   if (h !== lastHint) { $('hint').textContent = h; lastHint = h; }
   const inv = G.room && G.room.invText ? G.room.invText(G.R) : '';
   if (inv !== lastInv) { $('inv').textContent = inv; lastInv = inv; }
+  // надписи поверх поля: room.tags(R) → [{ x, y, text, below }]
+  const tags = G.room && G.R && G.room.tags && G.S.phase === 'play' && !G.fading ? G.room.tags(G.R) : [];
+  const key = JSON.stringify(tags);
+  if (key !== lastTags) {
+    lastTags = key;
+    $('tags').innerHTML = tags.map(t => `<span class="tag${t.below ? ' below' : ''}${t.side ? ' side' : ''}" style="left:${t.x / VW * 100}%;top:${t.y / VH * 100}%"></span>`).join('');
+    [...$('tags').children].forEach((el, i) => { el.textContent = tags[i].text; });
+  }
 };
 
 /* ---------- ввод ---------- */
-G.keys = { u: 0, d: 0, l: 0, r: 0 };
+G.keys = { u: 0, d: 0, l: 0, r: 0, run: 0 };
 const KM = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r' };
 addEventListener('keydown', e => {
   if (e.target.closest && e.target.closest('input')) return;
   if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return;
   const k = KM[e.code];
   if (k) { G.keys[k] = 1; e.preventDefault(); G.au(); }
-  if (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); G.au(); if (!e.repeat) G.act(); }
-  if (e.code === 'KeyF' && !e.repeat && !G.ui) { G.au(); G.runSim && G.runSim(); }
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') G.keys.run = 1;
+  if (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); G.au(); if (!e.repeat) G.act('E'); }
+  if (e.code === 'KeyF') { e.preventDefault(); G.au(); if (!e.repeat) G.act('F'); }
+  if (e.code === 'Escape' && G.ui && G.ui.t === 'panel') G.ui.go();
+  if (e.code === 'KeyR' && !e.repeat && !G.ui && !e.ctrlKey && !e.metaKey) { G.au(); G.runSim && G.runSim(); }
 });
-addEventListener('keyup', e => { const k = KM[e.code]; if (k) G.keys[k] = 0; });
-addEventListener('blur', () => { G.keys.u = G.keys.d = G.keys.l = G.keys.r = 0; });
+addEventListener('keyup', e => { const k = KM[e.code]; if (k) G.keys[k] = 0; if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') G.keys.run = 0; });
+addEventListener('blur', () => { G.keys.u = G.keys.d = G.keys.l = G.keys.r = G.keys.run = 0; });
 for (const b of document.querySelectorAll('.pad button')) {
   const k = b.dataset.k;
-  b.addEventListener('pointerdown', e => { e.preventDefault(); G.au(); if (k === 'act') G.act(); else if (k === 'run') { if (!G.ui) G.runSim(); } else G.keys[k] = 1; });
+  b.addEventListener('pointerdown', e => {
+    e.preventDefault(); G.au();
+    if (k === 'act') G.act('E'); else if (k === 'put') G.act('F');
+    else if (k === 'sim') { if (!G.ui) G.runSim(); }
+    else if (k === 'dash') { G.keys.run = G.keys.run ? 0 : 1; b.classList.toggle('sel', !!G.keys.run); }
+    else G.keys[k] = 1;
+  });
   if (k.length === 1) for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => { G.keys[k] = 0; });
 }
 }

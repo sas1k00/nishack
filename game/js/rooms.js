@@ -3,7 +3,8 @@
    run/simUpdate/reset — эксперимент по кнопке «Запуск», page(R) — страница учебника с числами игрока.
    Символы карты: # стена, T факел, B знамя, D дверь, . пол, o колонна, p пропасть,
    b мост, g место для платформы, i лёд, S пускатель шара, m подставка магнита, s камень,
-   H держатель батареек, R резистор, M мотор, L/P/A бревно, опора и короткое плечо рычага. */
+   H держатель батареек, R резистор, M мотор, K пульт, L/P/A бревно, опора и короткое плечо рычага.
+   Цель для кнопки: key 'E' — взять или использовать (по умолчанию), key 'F' — положить или поставить. */
 {
 const T = G.T, C = G.C, cx = G.cx, SP = 'Дух учебника';
 const TOP = "####BT####DD####TB######", BOT = "#####T##########T#######", F = "#......................#", PIL = "#..o................o..#", PIT = "#pppppppppggppppppppppp#";
@@ -60,7 +61,7 @@ function crateForce(c, peds) {
   }
   return Math.abs(f) < 1e-9 ? 0 : Math.sign(f);
 }
-const laneBlocked = (tx, ty, others) => '#TBoSmsHRMPpD'.includes(G.tile(tx, ty)) || others.some(o => o.x === tx && o.ty === ty);
+const laneBlocked = (tx, ty, others) => '#TBoSmsHRMPpDK'.includes(G.tile(tx, ty)) || others.some(o => o.x === tx && o.ty === ty);
 function stepCrates(st, crates, dt) {
   st.t += dt;
   if (st.t >= .15) {
@@ -149,7 +150,7 @@ const R1 = {
   start: [3, 12],
   intro: [[SP, 'Ты внутри учебника физики. Отсюда выходят, только открыв его законы.'], [SP, 'Мост рухнул в пропасть. Его поднимает рычаг. Найди гири и положи их на бревно.']],
   init: () => ({ w: [{ m: 1, x: C(2), y: 6 * T + 13, slot: 0 }, { m: 2, x: C(21), y: 12 * T + 13, slot: 0 }, { m: 3, x: C(21), y: 4 * T + 13, slot: 0 }], got: [0, 0, 0], carry: -1, lift: 0, ang: -1, stuck: 0, hint: 0 }),
-  goal(R) { const n = R.got.filter(Boolean).length; return n < 3 ? `Подними мост рычагом. Гирь найдено: ${n} из 3.` : 'Положи гири на бревно так, чтобы рычаг поднял мост. Цифры — шаги от опоры.'; },
+  goal(R) { const n = R.got.filter(Boolean).length; return n < 3 ? `Подними мост рычагом. Гирь найдено: ${n} из 3.` : 'Положи гири на бревно так, чтобы рычаг поднял мост. Мост висит в 2 м от опоры, цифры на бревне — метры от опоры.'; },
   invText: R => R.carry >= 0 ? `В руках: гиря ${R.w[R.carry].m} кг` : '',
   passable: R => R.lift > .95 && moment(R) >= NEED,
   targets(R) {
@@ -163,12 +164,12 @@ const R1 = {
       for (let d = 1; d <= 4; d++) {
         if (R.w.some(w => w.slot === d)) continue;
         const p = slotPos(d);
-        L.push({ x: p.x, y: p.y - 6, r: 13, label: `положить гирю на отметку ${d}`, act() { const w = R.w[R.carry]; w.slot = d; w.x = p.x; w.y = p.y; R.carry = -1; G.sfx.place(); } });
+        L.push({ x: p.x, y: p.y - 6, r: 13, key: 'F', label: `положить гирю на отметку ${d} м`, act() { const w = R.w[R.carry]; w.slot = d; w.x = p.x; w.y = p.y; R.carry = -1; G.sfx.place(); } });
       }
       const X = G.P.x, Y = G.P.y - 4;
       const near = L.some(t => Math.hypot(t.x - X, t.y - Y) < t.r);
       const c = G.tile(Math.floor(G.P.x / T), Math.floor(G.P.y / T));
-      if (!near && !'LPAbp'.includes(c)) L.push({ x: X, y: Y, r: 2, noPrompt: true, label: 'положить гирю на пол', act() { const w = R.w[R.carry]; w.x = G.P.x; w.y = G.P.y + 1; w.slot = 0; R.carry = -1; G.sfx.place(); } });
+      if (!near && !'LPAbp'.includes(c)) L.push({ x: X, y: Y, r: 2, key: 'F', noPrompt: true, label: 'положить гирю на пол', act() { const w = R.w[R.carry]; w.x = G.P.x; w.y = G.P.y + 1; w.slot = 0; R.carry = -1; G.sfx.place(); } });
     }
     return L;
   },
@@ -199,10 +200,14 @@ const R1 = {
     cx.fillStyle = '#140f1f'; cx.beginPath(); cx.moveTo(px, by - 3); cx.lineTo(px - 7, by + 11); cx.lineTo(px + 7, by + 11); cx.closePath(); cx.fill();
     cx.fillStyle = '#8d93a3'; cx.beginPath(); cx.moveTo(px, by - 1); cx.lineTo(px - 5, by + 10); cx.lineTo(px + 5, by + 10); cx.closePath(); cx.fill();
     // цепь к мосту
-    const x0 = 12 * T + 12, y0 = by, x1 = 11 * T + 10, y1 = 3 * T + 14;
+    const x0 = C(12), y0 = by, x1 = 11 * T + 10, y1 = 3 * T + 14;
     for (let k = 0; k <= 20; k++) { const t = k / 20; box(Math.round(x0 + (x1 - x0) * t), Math.round(y0 + (y1 - y0) * t), 1, 1, k % 2 ? '#c7ccd8' : '#7b8294'); }
     for (let d = 1; d <= 4; d++) { const x = C(10 - d); box(x, by + 8, 1, 3, '#e8dcff'); G.txt(d, x - 1, by + 13, '#e8dcff'); }
+    // плечо моста: 2 м от опоры до цепи
+    const dy = by + 15; box(px, dy, C(12) - px + 1, 1, '#f1c40f'); box(px, dy - 2, 1, 5, '#f1c40f'); box(C(12), dy - 2, 1, 5, '#f1c40f'); box(C(12), by + 8, 1, 5, '#f1c40f');
+    box(C(11) - 3, dy - 3, 7, 7, '#140f1f'); G.txt(2, C(11) - 1, dy - 2, '#f1c40f');
   },
+  tags: R => R.solved ? [] : [{ x: C(11) + 4, y: 9 * T + 9, text: 'плечо моста 2 м', below: true }, { x: C(7), y: 9 * T + 9, text: 'цифры — метры от опоры', below: true }],
   objects: R => R.w.filter((w, i) => i !== R.carry).map(w => [w.y, () => G.drawWeight(w.x, w.y, w.m)]),
   carryDraw: (R, x, y) => { if (R.carry >= 0) G.drawWeight(x, y - 1, R.w[R.carry].m); },
   lights: R => R.lift > .02 ? [[11 * T, 3 * T, 44, `rgba(176,124,255,${.35 * R.lift})`]] : [],
@@ -222,17 +227,19 @@ const R1 = {
     f.fillStyle = '#cfd3dc'; f.beginPath(); f.moveTo(pv.x, pv.y + 3); f.lineTo(pv.x - 12, pv.y + 32); f.lineTo(pv.x + 12, pv.y + 32); f.closePath(); f.fill(); f.stroke();
     f.beginPath(); f.moveTo(pv.x - .4 * u, pv.y + 32); f.lineTo(W - 6, pv.y + 32); f.stroke();
     f.fillStyle = '#55505c'; f.font = 'italic 13px "PT Sans",sans-serif'; f.fillText('опора', pv.x, pv.y + 47);
+    const dl = rp(-2, 0), dy2 = pv.y - 30; f.strokeStyle = '#b8860b'; f.lineWidth = 1.5; f.beginPath(); f.moveTo(dl.x, dy2); f.lineTo(pv.x, dy2); f.moveTo(dl.x, dy2 - 4); f.lineTo(dl.x, dy2 + 4); f.moveTo(pv.x, dy2 - 4); f.lineTo(pv.x, dy2 + 4); f.stroke(); f.lineWidth = 1; f.strokeStyle = ink;
+    f.fillStyle = '#8a5a00'; f.font = '700 13px "PT Sans",sans-serif'; f.fillText('2 м', (dl.x + pv.x) / 2, dy2 - 5);
     const p = [rp(-2.3, -4), rp(4.4, -4), rp(4.4, 4), rp(-2.3, 4)];
     f.fillStyle = '#c89a62'; f.beginPath(); p.forEach((q, i) => i ? f.lineTo(q.x, q.y) : f.moveTo(q.x, q.y)); f.closePath(); f.fill(); f.stroke();
     f.fillStyle = ink; f.font = '13px "PT Sans",sans-serif';
-    for (let d = 1; d <= 4; d++) { const t1 = rp(d, 4), t2 = rp(d, 9), lb = rp(d, 21); f.beginPath(); f.moveTo(t1.x, t1.y); f.lineTo(t2.x, t2.y); f.stroke(); f.fillText(d, lb.x, lb.y); }
+    for (let d = 1; d <= 4; d++) { const t1 = rp(d, 4), t2 = rp(d, 9), lb = rp(d, 21); f.beginPath(); f.moveTo(t1.x, t1.y); f.lineTo(t2.x, t2.y); f.stroke(); f.fillText(d + ' м', lb.x, lb.y); }
     for (const w of R.w) { if (!w.slot) continue; const q = rp(w.slot, -4), h = 10 + w.m * 4, ww = Math.min(u * .8, 14 + w.m * 3); f.fillStyle = '#5b6170'; f.fillRect(q.x - ww / 2, q.y - h, ww, h); f.strokeRect(q.x - ww / 2, q.y - h, ww, h); f.fillStyle = ink; f.font = '700 12px "PT Sans",sans-serif'; f.fillText(w.m + ' кг', q.x, q.y - h - 4); }
     f.textAlign = 'left';
     const b1 = G.$('b1'), b2 = G.$('b2'); if (b1) { b1.style.width = (NEED / MAXM * 100) + '%'; b2.style.width = Math.min(100, moment(R) / MAXM * 100) + '%'; }
   },
   page(R) {
     const on = R.w.filter(w => w.slot).sort((a, b) => b.m - a.m), M = moment(R);
-    return `<h3>§ 1. Правило рычага</h3><p>Рычаг поворачивается туда, где <b>вес × плечо</b> больше. <b>Плечо</b> — это расстояние от опоры до груза.</p><div class="fml">F₁ · l₁ = F₂ · l₂</div><div class="mine"><b>Что сделал ты:</b><br>Мост: ${BM} кг × ${BL} = ${NEED}<br>Гири: ${on.map(w => `${w.m} кг × ${w.slot}`).join(' + ')} = ${M}${M > NEED ? `. Это больше ${NEED}, и рычаг перевесил в сторону гирь.` : `. Ровно ${NEED}: рычаг уравновесился.`}</div>`;
+    return `<h3>§ 1. Правило рычага</h3><p>Рычаг поворачивается туда, где <b>вес × плечо</b> больше. <b>Плечо</b> — это расстояние от опоры до груза.</p><div class="fml">F₁ · l₁ = F₂ · l₂</div><div class="mine"><b>Что сделал ты:</b><br>Мост: ${BM} кг × ${BL} м = ${NEED}<br>Гири: ${on.map(w => `${w.m} кг × ${w.slot} м`).join(' + ')} = ${M}${M > NEED ? `. Это больше ${NEED}, и рычаг перевесил в сторону гирь.` : `. Ровно ${NEED}: рычаг уравновесился.`}</div>`;
   }
 };
 
@@ -254,7 +261,7 @@ const R2 = {
     const L = itemTargets(R), tx = Math.floor(G.P.x / T), ty = Math.floor(G.P.y / T);
     if (ty >= 6 && ty <= 8 && tx >= 3 && tx <= 19) {
       if (R.sand[tx]) L.push({ x: C(tx), y: 7 * T + 8, r: 24, label: 'забрать песок с клетки', act() { R.sand[tx] = 0; R.inv.sand++; G.sfx.pick(); } });
-      else if (R.inv.sand > 0) L.push({ x: C(tx), y: 7 * T + 8, r: 24, label: 'насыпать песок на лёд', act() { R.sand[tx] = 1; R.inv.sand--; G.sfx.place(); } });
+      else if (R.inv.sand > 0) L.push({ x: C(tx), y: 7 * T + 8, r: 24, key: 'F', label: 'насыпать песок на лёд', act() { R.sand[tx] = 1; R.inv.sand--; G.sfx.place(); } });
     }
     return L;
   },
@@ -287,7 +294,7 @@ const R3 = {
   law: 'magnet', title: '§ 3. Железный склад',
   map: [TOP, F, F, PIL, F, "#....m............m....#", F, PIL, F, "#.......m........s.m...#", F, F, F, BOT],
   start: [11, 12],
-  intro: [[SP, 'Два ящика, две плиты. Верхний ящик железный, у нижнего свои полюса: слева N, справа S.'], [SP, 'Найди два магнита и поставь их на подставки. Кнопкой E магнит можно повернуть другим полюсом.']],
+  intro: [[SP, 'Два ящика, две плиты. Верхний ящик железный, у нижнего свои полюса: слева N, справа S.'], [SP, 'Найди два магнита. F — поставить магнит на подставку или повернуть его другим полюсом, E — забрать обратно.']],
   init() {
     const peds = [{ tx: 5, ty: 5, mag: null }, { tx: 18, ty: 5, mag: null }, { tx: 8, ty: 9, mag: null }, { tx: 19, ty: 9, mag: null }];
     const A = { kind: 'iron', x: 13, fx: 13, start: 13, ty: 5, plate: 6, peds: [peds[0], peds[1]] };
@@ -302,9 +309,12 @@ const R3 = {
     const L = itemTargets(R);
     for (const p of R.peds) {
       const t = { x: C(p.tx), y: p.ty * T + 8, r: 24 };
-      if (!p.mag && R.inv.magnet > 0) L.push({ ...t, label: 'поставить магнит полюсом N к ящику', act() { p.mag = 'N'; R.inv.magnet--; G.sfx.place(); } });
-      else if (p.mag === 'N') L.push({ ...t, label: 'повернуть магнит полюсом S к ящику', act() { p.mag = 'S'; G.sfx.blip(); } });
-      else if (p.mag === 'S') L.push({ ...t, label: 'забрать магнит', act() { p.mag = null; R.inv.magnet++; G.sfx.pick(); } });
+      if (!p.mag && R.inv.magnet > 0) L.push({ ...t, key: 'F', label: 'поставить магнит полюсом N к ящику', act() { p.mag = 'N'; R.inv.magnet--; G.sfx.place(); } });
+      if (p.mag) {
+        const o = p.mag === 'N' ? 'S' : 'N';
+        L.push({ ...t, key: 'F', label: `повернуть магнит полюсом ${o} к ящику`, act() { p.mag = o; G.sfx.blip(); } });
+        L.push({ ...t, label: 'забрать магнит', act() { p.mag = null; R.inv.magnet++; G.sfx.pick(); } });
+      }
     }
     return L;
   },
@@ -345,11 +355,23 @@ const R3 = {
 /* =========================================================
    Комната 4. Закон Ома
    ========================================================= */
+// Пульт у мотора. Напряжение — сколько батареек в держателе (не больше, чем найдено), сопротивление — 2, 3 или 6 Ом.
+function consoleHTML(R) {
+  const have = R.n + (R.inv.battery || 0);
+  return `<h3>Пульт мотора</h3><p>Ток зависит от двух ручек. Подбери их, выбери предсказание в учебнике и нажми «Запуск».</p>`
+    + `<p class="q"><b>Напряжение U</b> · каждая батарейка даёт 1,5 В</p><div class="opts" style="align-items:center"><button data-p="u" data-v="-1" ${R.n ? '' : 'disabled'} aria-label="Меньше напряжения">−</button><span class="big">U = ${fmt(R.n * 1.5)} В</span><button data-p="u" data-v="1" ${R.n < Math.min(4, have) ? '' : 'disabled'} aria-label="Больше напряжения">+</button><span class="note">батареек в держателе: ${R.n}, найдено: ${found(R, 'battery')} из 4</span></div>`
+    + `<p class="q"><b>Сопротивление R</b></p><div class="opts">${RV.map((v, i) => `<button data-p="r" data-v="${i}" class="${R.ri === i ? 'sel' : ''}">${v} Ом</button>`).join('')}</div>`
+    + `<p class="note">Амперметр покажет ток после запуска.${have < 4 ? ' Чтобы поднять напряжение выше, найди ещё батарейки.' : ''}</p>`;
+}
+function consolePick(R, p, v) {
+  if (p === 'u') { if (+v > 0 && R.inv.battery > 0 && R.n < 4) { R.n++; R.inv.battery--; } else if (+v < 0 && R.n > 0) { R.n--; R.inv.battery++; } }
+  if (p === 'r') R.ri = +v;
+}
 const R4 = {
   law: 'ohm', title: '§ 4. Тёмная мастерская',
-  map: [TOP, F, PIT, PIT, "#M.....................#", F, F, F, "#.....H.......R........#", F, PIL, F, F, BOT],
+  map: [TOP, F, PIT, PIT, "#M..K..................#", F, F, F, "#.....H.......R........#", F, PIL, F, F, BOT],
   start: [11, 12],
-  intro: [[SP, 'Платформу через пропасть двигает мотор. Собери батарейки и вставь их в держатель.'], [SP, 'Сопротивление переключается на приборе справа. Слабый ток мотор не сдвинет, а сильный сожжёт предохранитель.']],
+  intro: [[SP, 'Платформу через пропасть двигает мотор. Собери батарейки: F — вставить в держатель, E — вынуть.'], [SP, 'Рядом с мотором стоит пульт. На нём меняют напряжение и сопротивление. Слабый ток мотор не сдвинет, а сильный сожжёт предохранитель.']],
   init: () => ({ items: [item('battery', 3, 11), item('battery', 20, 5), item('battery', 12, 12), item('battery', 21, 11)], inv: { battery: 0 }, n: 0, ri: 1, plat: 1, flow: 0, spark: 0, lastI: null, c: null }),
   goal: R => `Подгони платформу к двери. Батареек найдено: ${found(R, 'battery')} из 4.`,
   invText: R => `Батарейки в сумке: ${R.inv.battery || 0}`,
@@ -358,12 +380,14 @@ const R4 = {
     if (R.solved) return [];
     const L = itemTargets(R);
     const h = { x: C(6), y: 8 * T + 8, r: 24 };
-    if (R.inv.battery > 0 && R.n < 4) L.push({ ...h, label: 'вставить батарейку', act() { R.n++; R.inv.battery--; G.sfx.place(); } });
-    else if (R.n > 0) L.push({ ...h, label: 'вынуть батарейку', act() { R.n--; R.inv.battery++; G.sfx.pick(); } });
+    if (R.inv.battery > 0 && R.n < 4) L.push({ ...h, key: 'F', label: 'вставить батарейку', act() { R.n++; R.inv.battery--; G.sfx.place(); } });
+    if (R.n > 0) L.push({ ...h, label: 'вынуть батарейку', act() { R.n--; R.inv.battery++; G.sfx.pick(); } });
     L.push({ x: C(14), y: 8 * T + 8, r: 24, label: `переключить сопротивление (сейчас ${RV[R.ri]} Ом)`, act() { R.ri = (R.ri + 1) % RV.length; G.sfx.blip(); } });
+    L.push({ x: C(4), y: 4 * T + 6, r: 26, label: 'открыть пульт: напряжение и сопротивление', act() { G.panel(() => consoleHTML(R), (p, v) => consolePick(R, p, v)); } });
     return L;
   },
-  controls: R => `<div class="grp"><p class="q">Приборы</p><p style="margin:0">Батарейки: ${R.n} × 1,5 В = <b>${fmt(R.n * 1.5)} В</b><br>Сопротивление: <b>${RV[R.ri]} Ом</b><br>Амперметр после запуска: <b>${R.lastI == null ? '—' : fmt(R.lastI) + ' А'}</b></p></div>`,
+  tags: R => R.solved || R.sim ? [] : [{ x: 5 * T + 2, y: 4 * T + 7, text: '← Пульт (E): напряжение U и сопротивление R', side: true }],
+  controls: R => `<div class="grp"><p class="q">Приборы</p><p style="margin:0">Батарейки: ${R.n} × 1,5 В = <b>${fmt(R.n * 1.5)} В</b><br>Сопротивление: <b>${RV[R.ri]} Ом</b><br>Амперметр после запуска: <b>${R.lastI == null ? '—' : fmt(R.lastI) + ' А'}</b></p><p class="note">Напряжение и сопротивление меняются на пульте рядом с мотором: подойди и нажми E.</p></div>`,
   predict: { q: 'что сделает платформа?', opts: ['не сдвинется', 'поедет к двери', 'сгорит предохранитель'] },
   run(R) { if (!R.n) return 'Вставь батарейки в держатель.'; const I = 1.5 * R.n / RV[R.ri]; R.lastI = I; R.c = newCirc(I); return true; },
   simUpdate(R, dt) {
@@ -374,7 +398,7 @@ const R4 = {
   hint: R => R.fails >= 3 ? SP + ': мотору нужен ток около 1 ампера.' : R.fails >= 2 ? SP + ': следи за амперметром. Больше батареек — ток сильнее, больше сопротивление — слабее.' : '',
   reset(R) { R.plat = 1; R.flow = 0; },
   update(R, dt) { if (R.spark > 0) R.spark = Math.max(0, R.spark - dt); },
-  drawUnder: circuitDraw,
+  drawUnder(R) { circuitDraw(R); const x = 4 * T; G.txt('U', x + 3, 4 * T, '#7dff9a'); G.txt('R', x + 9, 4 * T, '#7dff9a'); },
   drawOver: sparkDraw,
   objects: itemObjects,
   lights: circuitLights,
