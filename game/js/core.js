@@ -64,18 +64,19 @@ G.sfx = {
 
 /* ---------- карта ---------- */
 G.tile = (tx, ty) => (tx < 0 || ty < 0 || tx >= MW || ty >= MH) ? '#' : G.room.map[ty][tx];
-const SOLID = '#TBoSmsHRMPpK';
+const SOLID = '#TBoSmsHRMPpKWX';
 G.blocked = (tx, ty) => {
   const c = G.tile(tx, ty);
   if (SOLID.includes(c)) return true;
   if (c === 'D') return !G.R.solved;
   if (c === 'b' || c === 'g') return !(G.room.passable && G.room.passable(G.R, c, tx, ty));
+  if (G.propSolid && G.propSolid.has(tx + ',' + ty)) return true;
   return !!(G.room.solidAt && G.room.solidAt(G.R, tx, ty));
 };
 G.freeAt = (x, y) => [[x - 5, y - 4], [x + 5, y - 4], [x - 5, y + 1], [x + 5, y + 1]].every(([a, b]) => !G.blocked(Math.floor(a / T), Math.floor(b / T)));
 
 /* ---------- отрисовка тайлов ---------- */
-const WALLS = '#TBD';
+const WALLS = '#TBDW';
 let X = cx;                                  // куда рисуем: экран или «запечённая» карта
 const box = (x, y, w, h, c) => { X.fillStyle = c; X.fillRect(x, y, w, h); };
 function floor(x, y, tx, ty) {
@@ -122,7 +123,52 @@ function bakeTile(c, tx, ty) {
   if (c === 'H') { box(x + 1, y + 2, 14, 12, '#140f1f'); box(x + 2, y + 3, 12, 10, '#2b2f3d'); }
   if (c === 'R') { box(x + 1, y + 2, 14, 12, '#140f1f'); box(x + 2, y + 3, 12, 10, '#3b2f28'); }
   if (c === 'M') { box(x + 1, y + 1, 14, 14, '#140f1f'); box(x + 2, y + 2, 12, 12, '#4d5366'); }
+  if (c === 'X') { box(x - 6, y - 4, 28, 22, '#140f1f'); box(x - 5, y - 3, 26, 20, '#3a3f50'); box(x - 5, y - 3, 26, 1, '#5d6378'); for (let k = 0; k < 6; k++) box(x - 4 + k * 4, y + 15, 2, 1, k % 2 ? '#f1c40f' : '#140f1f'); box(x - 3, y - 1, 2, 2, '#f1c40f'); box(x + 17, y - 1, 2, 2, '#f1c40f'); }
   if (c === 'K') { box(x + 1, y + 12, 15, 4, 'rgba(0,0,0,.35)'); box(x, y - 3, T, 16, '#140f1f'); box(x + 1, y - 2, 14, 14, '#3f4558'); box(x + 1, y - 2, 14, 1, '#6a7188'); box(x + 2, y - 1, 12, 6, '#0b2418'); box(x + 3, y + 7, 3, 3, '#f1c40f'); box(x + 10, y + 7, 3, 3, '#c0392b'); box(x + 2, y + 12, 2, 2, '#140f1f'); box(x + 12, y + 12, 2, 2, '#140f1f'); }
+}
+
+/* ---------- декорации: room.props = [[вид, x, y], ...] ---------- */
+const PROP_SOLID = 'barrel crate chest snowman sled pot plant bench lamp desk tank comp'.split(' ');
+const PROPS = {
+  barrel(x, y) { box(x + 2, y + 13, 13, 3, 'rgba(0,0,0,.35)'); box(x + 2, y, 12, 15, '#140f1f'); box(x + 3, y + 1, 10, 13, '#7a4a26'); box(x + 3, y + 1, 10, 2, '#9b6236'); box(x + 3, y + 4, 10, 1, '#3a2414'); box(x + 3, y + 10, 10, 1, '#3a2414'); box(x + 5, y + 1, 1, 13, '#8f5a30'); },
+  crate(x, y) { box(x + 1, y + 13, 15, 3, 'rgba(0,0,0,.35)'); box(x + 1, y, 14, 15, '#140f1f'); box(x + 2, y + 1, 12, 13, '#a0703f'); box(x + 2, y + 1, 12, 2, '#c08850'); for (let k = 0; k < 10; k++) { box(x + 3 + k, y + 3 + k, 1, 1, '#6e4a25'); box(x + 12 - k, y + 3 + k, 1, 1, '#6e4a25'); } },
+  chest(x, y) { box(x + 1, y + 12, 15, 3, 'rgba(0,0,0,.35)'); box(x + 1, y + 3, 14, 12, '#140f1f'); box(x + 2, y + 4, 12, 10, '#7a3f1f'); box(x + 2, y + 4, 12, 4, '#9b5230'); box(x + 2, y + 8, 12, 1, '#c9a227'); box(x + 7, y + 7, 2, 3, '#f1c40f'); },
+  books(x, y) { const c = ['#c0392b', '#2e5fbf', '#3fae5a', '#f1c40f', '#8e44ad']; for (let k = 0; k < 4; k++) { box(x + 3 + (k % 2), y + 11 - k * 3, 10 - k, 3, '#140f1f'); box(x + 4 + (k % 2), y + 11 - k * 3, 8 - k, 2, c[(x + k) % 5]); } },
+  plank(x, y) { box(x + 1, y + 9, 12, 3, '#140f1f'); box(x + 2, y + 9, 10, 2, '#8a5a2e'); box(x + 6, y + 4, 3, 9, '#140f1f'); box(x + 6, y + 5, 2, 7, '#6e4a25'); },
+  rope(x, y) { X.strokeStyle = '#c9b27a'; X.lineWidth = 1; for (let r = 5; r > 1; r -= 2) { X.beginPath(); X.arc(x + 8, y + 9, r, 0, 7); X.stroke(); } },
+  web(x, y) { X.strokeStyle = 'rgba(220,215,235,.35)'; X.lineWidth = 1; X.beginPath(); for (let k = 0; k < 4; k++) { X.moveTo(x, y); X.lineTo(x + 15 * Math.cos(k * .5), y + 15 * Math.sin(k * .5)); } for (const r of [5, 10]) { X.moveTo(x + r, y); for (let k = 1; k < 4; k++) X.lineTo(x + r * Math.cos(k * .5), y + r * Math.sin(k * .5)); } X.stroke(); },
+  crack(x, y) { const c = '#1d1529'; box(x + 3, y + 4, 4, 1, c); box(x + 6, y + 5, 1, 4, c); box(x + 7, y + 8, 5, 1, c); box(x + 11, y + 9, 1, 3, c); },
+  snow(x, y) { box(x + 1, y + 9, 14, 6, '#cfd8ea'); box(x + 3, y + 6, 10, 4, '#e8eef8'); box(x + 5, y + 5, 5, 2, '#ffffff'); },
+  frost(x, y) { for (let k = 0; k < 9; k++) box(x + ((G.hash(x + k, y) * 15) | 0), y + ((G.hash(y, x + k) * 15) | 0), 1, 1, 'rgba(200,225,255,.6)'); },
+  snowman(x, y) { box(x + 3, y + 13, 11, 3, 'rgba(0,0,0,.35)'); box(x + 3, y + 6, 10, 9, '#e8eef8'); box(x + 5, y - 1, 6, 7, '#ffffff'); box(x + 6, y + 1, 1, 1, '#140f1f'); box(x + 9, y + 1, 1, 1, '#140f1f'); box(x + 7, y + 3, 3, 1, '#ff8c2b'); box(x + 4, y + 5, 8, 1, '#c0392b'); box(x + 7, y + 8, 1, 1, '#140f1f'); box(x + 7, y + 11, 1, 1, '#140f1f'); },
+  sled(x, y) { box(x + 1, y + 12, 14, 2, '#140f1f'); box(x + 2, y + 6, 12, 5, '#140f1f'); box(x + 3, y + 7, 10, 3, '#c0392b'); box(x + 1, y + 13, 14, 1, '#c7ccd8'); },
+  scrap(x, y) { box(x + 2, y + 9, 6, 3, '#6f7486'); box(x + 9, y + 7, 4, 5, '#565b6b'); box(x + 5, y + 12, 7, 2, '#959aab'); box(x + 3, y + 6, 2, 2, '#b4b9c7'); },
+  pot(x, y) { box(x + 3, y + 12, 11, 3, 'rgba(0,0,0,.35)'); box(x + 3, y + 4, 10, 11, '#140f1f'); box(x + 4, y + 5, 8, 9, '#b0603a'); box(x + 5, y + 3, 6, 2, '#140f1f'); box(x + 4, y + 7, 8, 1, '#d9884f'); },
+  plant(x, y) { PROPS.pot(x, y + 3); box(x + 7, y - 2, 2, 8, '#2e7d3a'); box(x + 3, y + 1, 5, 3, '#3fae5a'); box(x + 8, y - 1, 5, 3, '#3fae5a'); box(x + 5, y - 4, 4, 3, '#5fd06a'); },
+  bench(x, y) { box(x, y + 13, 16, 3, 'rgba(0,0,0,.35)'); box(x, y + 2, 16, 12, '#140f1f'); box(x + 1, y + 3, 14, 5, '#8a5a2e'); box(x + 1, y + 3, 14, 1, '#b07a44'); box(x + 2, y + 8, 2, 6, '#5a3a1e'); box(x + 12, y + 8, 2, 6, '#5a3a1e'); box(x + 4, y + 1, 5, 2, '#9aa3b8'); box(x + 10, y + 2, 3, 1, '#c0392b'); },
+  gears(x, y) { for (const [a, b, r] of [[5, 9, 3], [11, 11, 2], [9, 5, 2]]) { X.fillStyle = '#7b8294'; X.beginPath(); X.arc(x + a, y + b, r + 1, 0, 7); X.fill(); X.fillStyle = '#2b2f3d'; X.beginPath(); X.arc(x + a, y + b, Math.max(1, r - 1), 0, 7); X.fill(); } },
+  lamp(x, y) { box(x + 5, y + 13, 7, 3, 'rgba(0,0,0,.35)'); box(x + 7, y - 2, 2, 16, '#140f1f'); box(x + 5, y + 13, 6, 2, '#140f1f'); box(x + 4, y - 6, 8, 5, '#140f1f'); box(x + 5, y - 5, 6, 3, '#fff1b0'); },
+  candle(x, y) { box(x + 6, y + 8, 4, 6, '#140f1f'); box(x + 7, y + 9, 2, 5, '#efe6d0'); box(x + 7, y + 6, 2, 3, '#ffb347'); box(x + 7, y + 7, 2, 1, '#fff3a0'); },
+  desk(x, y) { box(x, y + 13, 16, 3, 'rgba(0,0,0,.35)'); box(x, y + 3, 16, 9, '#140f1f'); box(x + 1, y + 4, 14, 6, '#9b6b3a'); box(x + 1, y + 4, 14, 1, '#b98450'); box(x + 2, y + 10, 2, 4, '#5a3a1e'); box(x + 12, y + 10, 2, 4, '#5a3a1e'); box(x + 4, y + 5, 6, 3, '#f6ecc8'); },
+  tank(x, y) { box(x + 2, y + 13, 13, 3, 'rgba(0,0,0,.35)'); box(x + 3, y - 2, 10, 17, '#140f1f'); box(x + 4, y - 1, 8, 15, '#2fae5a'); box(x + 4, y - 1, 2, 15, '#5fe08a'); box(x + 6, y - 4, 4, 3, '#140f1f'); box(x + 4, y + 5, 8, 2, '#f1c40f'); },
+  comp(x, y) { box(x + 1, y + 12, 15, 3, 'rgba(0,0,0,.35)'); box(x, y - 2, 16, 16, '#140f1f'); box(x + 1, y - 1, 14, 14, '#3f4558'); box(x + 2, y, 12, 6, '#0b2418'); for (let k = 0; k < 4; k++) box(x + 3 + k * 3, y + 2 + (k % 2), 2, 1, '#5fe08a'); box(x + 3, y + 9, 2, 2, '#c0392b'); box(x + 7, y + 9, 2, 2, '#f1c40f'); box(x + 11, y + 9, 2, 2, '#4fa3ff'); },
+  // на стене (верхний ряд)
+  shelf(x, y) { box(x + 1, y + 1, 14, 13, '#140f1f'); box(x + 2, y + 2, 12, 11, '#5a3a1e'); const c = ['#c0392b', '#2e5fbf', '#3fae5a', '#f1c40f', '#8e44ad', '#d9884f']; for (let r = 0; r < 2; r++) { for (let k = 0; k < 5; k++) box(x + 3 + k * 2, y + 3 + r * 5, 2, 4, c[(k + r * 2 + x) % 6]); box(x + 2, y + 7 + r * 5, 12, 1, '#3a2414'); } },
+  icicle(x, y) { for (let k = 0; k < 4; k++) { const h = 3 + ((G.hash(x, k) * 5) | 0); box(x + 2 + k * 4, y + 12, 2, h, '#bfe0ff'); box(x + 2 + k * 4, y + 12, 1, h - 1, '#ffffff'); } },
+  poster(x, y) { box(x + 2, y + 1, 12, 12, '#140f1f'); box(x + 3, y + 2, 10, 10, '#efe6d0'); box(x + 4, y + 4, 3, 6, '#c0392b'); box(x + 9, y + 4, 3, 6, '#2e5fbf'); box(x + 4, y + 4, 8, 2, '#c0392b'); box(x + 9, y + 4, 3, 2, '#2e5fbf'); },
+  board(x, y) { box(x, y + 1, 32, 13, '#5a3a1e'); box(x + 1, y + 2, 30, 11, '#1f3a2a'); const c = 'rgba(240,240,230,.8)'; box(x + 3, y + 4, 6, 1, c); box(x + 11, y + 4, 2, 1, c); box(x + 15, y + 4, 9, 1, c); box(x + 3, y + 7, 12, 1, c); box(x + 17, y + 7, 5, 1, c); box(x + 3, y + 10, 8, 1, c); box(x + 13, y + 10, 10, 1, c); },
+  gearsign(x, y) { box(x + 2, y + 1, 12, 12, '#140f1f'); box(x + 3, y + 2, 10, 10, '#4d5366'); X.fillStyle = '#f1c40f'; X.beginPath(); X.arc(x + 8, y + 7, 4, 0, 7); X.fill(); X.fillStyle = '#4d5366'; X.beginPath(); X.arc(x + 8, y + 7, 2, 0, 7); X.fill(); },
+  window(x, y) { box(x + 2, y + 1, 12, 12, '#140f1f'); box(x + 3, y + 2, 10, 10, '#0b0620'); box(x + 7, y + 2, 1, 10, '#140f1f'); box(x + 3, y + 6, 10, 1, '#140f1f'); box(x + 4, y + 3, 1, 1, '#ffffff'); box(x + 10, y + 8, 1, 1, '#c9a6ff'); }
+};
+const PROP_LIGHT = { lamp: [8, -4, 44, 'rgba(255,230,150,.30)'], candle: [8, 7, 26, 'rgba(255,170,80,.30)'], comp: [8, 2, 22, 'rgba(95,224,138,.18)'] };
+function bakeProps() {
+  G.propSolid = new Set(); G.propLights = [];
+  for (const [k, tx, ty] of G.room.props || []) {
+    if (!PROPS[k]) continue;
+    PROPS[k](tx * T, ty * T);
+    if (PROP_SOLID.includes(k)) G.propSolid.add(tx + ',' + ty);
+    const l = PROP_LIGHT[k]; if (l) G.propLights.push([tx * T + l[0], ty * T + l[1], l[2], l[3]]);
+  }
 }
 G.bake = () => {
   const c = document.createElement('canvas'); c.width = G.CW; c.height = G.CH;
@@ -133,6 +179,7 @@ G.bake = () => {
   X.fillStyle = 'rgba(4,2,8,.45)';
   X.fillRect(-G.OX, -G.OY, G.CW, G.OY); X.fillRect(-G.OX, VH, G.CW, G.OY); X.fillRect(-G.OX, 0, G.OX, VH); X.fillRect(VW, 0, G.OX, VH);
   for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) bakeTile(G.room.map[ty][tx], tx, ty);
+  bakeProps();
   X.setTransform(1, 0, 0, 1, 0, 0); X = cx; G.mapCanvas = c;
   G.torches = []; G.pits = []; G.doors = [];
   for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) {
@@ -184,6 +231,7 @@ G.drawItem = (kind, x, y) => {
   G.drawShadow(x, y, 10); y += bob;
   if (kind === 'sand') { box(x - 6, y - 10, 12, 10, '#3a2a14'); box(x - 5, y - 9, 10, 8, '#c9a45c'); box(x - 2, y - 12, 4, 3, '#8a6a32'); box(x - 3, y - 6, 1, 1, '#a8853f'); box(x + 2, y - 4, 1, 1, '#a8853f'); }
   if (kind === 'magnet') { box(x - 6, y - 12, 12, 11, '#140f1f'); box(x - 5, y - 11, 10, 3, '#c0392b'); box(x - 5, y - 11, 3, 8, '#c0392b'); box(x + 2, y - 11, 3, 8, '#2e5fbf'); box(x + 2, y - 11, 3, 3, '#2e5fbf'); box(x - 5, y - 4, 3, 2, '#d0d4dc'); box(x + 2, y - 4, 3, 2, '#d0d4dc'); box(x - 2, y - 8, 4, 6, 'rgba(0,0,0,0)'); }
+  if (kind === 'fuel') { box(x - 5, y - 13, 10, 13, '#140f1f'); box(x - 4, y - 12, 8, 11, '#2fae5a'); box(x - 4, y - 12, 2, 11, '#5fe08a'); box(x - 2, y - 15, 4, 3, '#140f1f'); box(x - 1, y - 14, 2, 2, '#d0d4dc'); box(x - 2, y - 8, 4, 3, '#0f3d1f'); }
   if (kind === 'battery') { box(x - 4, y - 13, 8, 12, '#140f1f'); box(x - 3, y - 12, 6, 4, '#f1c40f'); box(x - 3, y - 8, 6, 6, '#2b2b33'); box(x - 1, y - 14, 2, 1, '#d0d4dc'); }
 };
 G.drawBall = (x, y, z) => {
@@ -244,10 +292,28 @@ G.drawPlayer = () => {
 
 /* ---------- цели для кнопки E ---------- */
 // У цели есть key: 'E' — взять или использовать (по умолчанию), 'F' — положить или поставить.
+// Свиток с фактом: room.scroll = [x, y, 'текст']. Читается кнопкой E, счёт в G.S.scrolls.
+const scrollOpen = () => G.room && G.room.scroll && G.S && G.S.scrolls && !G.S.scrolls[G.S.room];
+G.drawScroll = () => {
+  if (!scrollOpen()) return;
+  const [tx, ty] = G.room.scroll, x = tx * T + 8, y = ty * T + 12 + (RM ? 0 : Math.round(Math.sin(G.time * 2.5)));
+  G.drawShadow(x, ty * T + 13, 10);
+  box(x - 6, y - 9, 12, 7, '#140f1f'); box(x - 5, y - 8, 10, 5, '#efe0b8'); box(x - 6, y - 9, 2, 7, '#c9a26a'); box(x + 4, y - 9, 2, 7, '#c9a26a'); box(x - 3, y - 7, 6, 1, '#8a6a3a'); box(x - 3, y - 5, 4, 1, '#8a6a3a'); box(x - 1, y - 3, 2, 3, '#c0392b');
+  if (!RM && (G.time * 2 | 0) % 3 === 0) box(x + 5, y - 12, 1, 1, '#fff3a0');
+};
+function scrollTarget() {
+  if (!scrollOpen()) return [];
+  const [tx, ty, text] = G.room.scroll;
+  return [{ x: tx * T + 8, y: ty * T + 6, r: 16, label: 'прочитать свиток', act() {
+    G.S.scrolls[G.S.room] = true; G.sfx.page();
+    const n = Object.keys(G.S.scrolls).length, all = G.ROOMS.filter(r => r.scroll).length;
+    G.card(`<h3>Свиток ${n} из ${all} · знаешь ли ты?</h3><p>${text}</p>`, 'Закрыть', () => G.toast(`Свитков найдено: ${n} из ${all}`), true);
+  } }];
+}
 G.target = key => {
-  if (!G.R || !G.room.targets || G.R.sim) return null;
+  if (!G.R || G.R.sim || !G.room) return null;
   const X = G.P.x, Y = G.P.y - 4; let best = null, bd = 1e9;
-  for (const t of G.room.targets(G.R)) { if ((t.key || 'E') !== key) continue; const d = Math.hypot(t.x - X, t.y - Y); if (d < (t.r || 16) && d < bd) { bd = d; best = t; } }
+  for (const t of (G.room.targets ? G.room.targets(G.R) : []).concat(scrollTarget())) { if ((t.key || 'E') !== key) continue; const d = Math.hypot(t.x - X, t.y - Y); if (d < (t.r || 16) && d < bd) { bd = d; best = t; } }
   return best;
 };
 G.act = key => {
@@ -266,8 +332,10 @@ function lighting() {
   cx.globalCompositeOperation = 'lighter';
   const L = [];
   for (const [tx, ty] of G.torches) L.push([G.C(tx), ty === 0 ? 20 : ty * T - 4, 58 + (RM ? 0 : Math.sin(G.time * 9 + tx) * 3), 'rgba(255,150,60,.22)']);
+  if (scrollOpen()) L.push([G.room.scroll[0] * T + 8, G.room.scroll[1] * T + 6, 22, 'rgba(255,230,160,.22)']);
   if (G.R && G.R.solved && G.doors.length) L.push([G.doors[0][0] * T + G.doors.length * T / 2, 12, 46, 'rgba(176,124,255,.35)']);
   if (G.room.lights) L.push(...G.room.lights(G.R));
+  if (G.propLights) L.push(...G.propLights);
   L.push([G.P.x, G.P.y - 6, 40, 'rgba(255,220,180,.10)']);
   for (const [x, y, r, c] of L) { const g = cx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, c); g.addColorStop(1, 'rgba(0,0,0,0)'); cx.fillStyle = g; cx.fillRect(x - r, y - r, r * 2, r * 2); }
   cx.restore();
@@ -288,6 +356,7 @@ G.render = () => {
   G.drawDust(G.dt || 0);
   const objs = G.room.objects ? G.room.objects(G.R) : [];
   objs.push([G.P.y, G.drawPlayer]);
+  if (scrollOpen()) objs.push([G.room.scroll[1] * T + 13, G.drawScroll]);
   objs.sort((a, b) => a[0] - b[0]).forEach(o => o[1]());
   if (G.room.drawOver) G.room.drawOver(G.R);
   lighting();

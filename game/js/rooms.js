@@ -12,8 +12,8 @@ const box = (x, y, w, h, c) => { cx.fillStyle = c; cx.fillRect(x, y, w, h); };
 const fmt = v => String(Math.round(v * 100) / 100).replace('.', ',');
 
 /* ---------- общие предметы ---------- */
-const NAME = { sand: 'мешок песка', magnet: 'магнит', battery: 'батарейку' };
-const BAG = { sand: 'Мешков', magnet: 'Магнитов', battery: 'Батареек' };
+const NAME = { sand: 'мешок песка', magnet: 'магнит', battery: 'батарейку', fuel: 'баллон топлива' };
+const BAG = { sand: 'Мешков', magnet: 'Магнитов', battery: 'Батареек', fuel: 'Баллонов' };
 const item = (kind, tx, ty) => ({ kind, x: C(tx), y: ty * T + 13, taken: false });
 function itemTargets(R) {
   return R.items.filter(i => !i.taken).map(i => ({
@@ -146,13 +146,16 @@ const slotPos = d => ({ x: C(10 - d), y: 8 * T + 12 });
 const moment = R => R.w.reduce((s, w) => s + (w.slot ? w.m * w.slot : 0), 0);
 const R1 = {
   law: 'lever', title: 'Комната 1. Мост над пропастью',
+  props: [['shelf', 7, 0], ['window', 13, 0], ['shelf', 19, 0], ['web', 1, 1], ['barrel', 2, 1], ['crate', 3, 1], ['crate', 20, 1], ['barrel', 21, 1], ['plank', 6, 4], ['plank', 17, 4], ['rope', 15, 5], ['crack', 8, 6], ['crate', 22, 7], ['crate', 22, 8], ['barrel', 1, 9], ['crack', 18, 10], ['books', 5, 11], ['candle', 17, 11], ['chest', 12, 12]],
+  scroll: [1, 4, '«Дайте мне точку опоры, и я переверну Землю», — говорил Архимед больше 2000 лет назад. Ножницы, плоскогубцы, весло и даже твоя рука в локте — тоже рычаги.'],
   map: [TOP, F, "#pppppppppbbppppppppppp#", "#pppppppppbbppppppppppp#", F, PIL, F, F, "#.....LLLLPAA..........#", F, PIL, F, F, BOT],
   start: [3, 12],
-  intro: [[SP, 'Ты внутри учебника физики. Отсюда выходят, только открыв его законы.'], [SP, 'Мост рухнул в пропасть. Его поднимает рычаг. Найди гири и положи их на бревно.']],
+  intro: [[SP, 'Ты внутри учебника физики. Отсюда выходят, только открыв его законы.'], [SP, 'Мост рухнул в пропасть. Его тянет верёвка через блоки, а верёвку — короткое плечо рычага. Найди гири и положи их на бревно.']],
   init: () => ({ w: [{ m: 1, x: C(2), y: 6 * T + 13, slot: 0 }, { m: 2, x: C(21), y: 12 * T + 13, slot: 0 }, { m: 3, x: C(21), y: 4 * T + 13, slot: 0 }], got: [0, 0, 0], carry: -1, lift: 0, ang: -1, stuck: 0, hint: 0 }),
   goal(R) { const n = R.got.filter(Boolean).length; return n < 3 ? `Подними мост рычагом. Гирь найдено: ${n} из 3.` : 'Положи гири на бревно так, чтобы рычаг поднял мост. Мост висит в 2 м от опоры, цифры на бревне — метры от опоры.'; },
   invText: R => R.carry >= 0 ? `В руках: гиря ${R.w[R.carry].m} кг` : '',
   passable: R => R.lift > .95 && moment(R) >= NEED,
+  solidAt: (R, tx, ty) => ty === 4 && (tx === 9 || tx === 13),
   targets(R) {
     if (R.solved) return [];
     const L = [];
@@ -199,9 +202,19 @@ const R1 = {
     const px = 10 * T + 8;
     cx.fillStyle = '#140f1f'; cx.beginPath(); cx.moveTo(px, by - 3); cx.lineTo(px - 7, by + 11); cx.lineTo(px + 7, by + 11); cx.closePath(); cx.fill();
     cx.fillStyle = '#8d93a3'; cx.beginPath(); cx.moveTo(px, by - 1); cx.lineTo(px - 5, by + 10); cx.lineTo(px + 5, by + 10); cx.closePath(); cx.fill();
-    // цепь к мосту
-    const x0 = C(12), y0 = by, x1 = 11 * T + 10, y1 = 3 * T + 14;
-    for (let k = 0; k <= 20; k++) { const t = k / 20; box(Math.round(x0 + (x1 - x0) * t), Math.round(y0 + (y1 - y0) * t), 1, 1, k % 2 ? '#c7ccd8' : '#7b8294'); }
+    // подъёмник: рама с блоками у края пропасти, верёвка идёт к короткому плечу рычага
+    const L = R.lift, rope = L > .5 ? '#e8d9a8' : '#9c8a5c', gy = 4 * T + 2, ex = 13 * T + 6, py = by + 3;
+    const line = (xa, ya, xb, yb, sag) => { const n = Math.max(Math.abs(xb - xa), Math.abs(yb - ya)); for (let k = 0; k <= n; k++) { const t = k / n; box(Math.round(xa + (xb - xa) * t + (sag || 0) * Math.sin(t * Math.PI)), Math.round(ya + (yb - ya) * t), 1, 1, rope); } };
+    const slack = (1 - L) * 3;
+    line(10 * T + 2, 4 * T - 1, 10 * T + 2, gy); line(12 * T - 2, 4 * T - 1, 12 * T - 2, gy);  // к углам моста
+    box(9 * T + 4, gy - 1, ex - 9 * T - 2, 4, '#3a2414'); box(9 * T + 5, gy, ex - 9 * T - 4, 2, '#8a5a2e');   // перекладина
+    box(9 * T + 3, gy - 4, 6, 10, '#140f1f'); box(9 * T + 4, gy - 3, 4, 8, '#6e4a25');                     // левая стойка
+    box(ex - 3, gy - 4, 6, 10, '#140f1f'); box(ex - 2, gy - 3, 4, 8, '#6e4a25');                           // правая стойка
+    for (const wx of [10 * T + 2, 12 * T - 2, ex]) { box(wx - 2, gy - 1, 5, 5, '#140f1f'); box(wx - 1, gy, 3, 3, '#c7ccd8'); }  // блоки
+    line(10 * T + 2, gy + 1, ex, gy + 1);                                                                  // верёвка по перекладине
+    line(ex, gy + 3, ex, py - 2, slack);                                                                   // вниз к блоку на полу
+    box(ex - 3, py - 3, 7, 7, '#140f1f'); box(ex - 2, py - 2, 5, 5, '#7b8294'); box(ex - 1, py - 1, 3, 3, '#c7ccd8');  // блок на полу
+    line(ex - 3, py, C(12), py);                                                                           // к концу рычага
     for (let d = 1; d <= 4; d++) { const x = C(10 - d); box(x, by + 8, 1, 3, '#e8dcff'); G.txt(d, x - 1, by + 13, '#e8dcff'); }
     // плечо моста: 2 м от опоры до цепи
     const dy = by + 15; box(px, dy, C(12) - px + 1, 1, '#f1c40f'); box(px, dy - 2, 1, 5, '#f1c40f'); box(C(12), dy - 2, 1, 5, '#f1c40f'); box(C(12), by + 8, 1, 5, '#f1c40f');
@@ -250,6 +263,8 @@ const FB = 28.5;                                   // v² шара на стар
 const fcost = (R, cell) => cell >= 3 && cell <= 19 && R.sand[cell] ? 6 : 1;   // песок μ=0,3, лёд μ=0,05 (g=10)
 const R2 = {
   law: 'friction', title: 'Комната 2. Скользкий зал',
+  props: [['icicle', 2, 0], ['icicle', 7, 0], ['icicle', 13, 0], ['icicle', 19, 0], ['snow', 1, 1], ['crate', 21, 1], ['crate', 22, 1], ['snow', 10, 2], ['snow', 16, 4], ['snow', 22, 4], ['frost', 6, 4], ['barrel', 1, 5], ['frost', 5, 6], ['frost', 14, 6], ['frost', 9, 8], ['frost', 17, 8], ['snow', 8, 11], ['snowman', 7, 12], ['sled', 22, 12]],
+  scroll: [22, 11, 'Зимой дороги посыпают песком — ровно как ты сейчас. На мокрой дороге тормозной путь машины примерно в 2 раза длиннее, чем на сухой: трения меньше.'],
   map: [TOP, F, F, PIL, F, F, F, "#.Siiiiiiiiiiiiiiiiipp.#", F, F, PIL, F, F, BOT],
   start: [11, 12],
   intro: [[SP, 'Пускатель толкает шар по ледяной дорожке. Дверь откроется, если шар остановится на плите.'], [SP, 'По залу разбросаны мешки с песком. Сначала предскажи, что будет, потом запускай.']],
@@ -292,6 +307,8 @@ const R2 = {
    ========================================================= */
 const R3 = {
   law: 'magnet', title: 'Комната 3. Железный склад',
+  props: [['poster', 7, 0], ['shelf', 13, 0], ['poster', 19, 0], ['crate', 1, 1], ['crate', 2, 1], ['barrel', 21, 1], ['crate', 22, 1], ['scrap', 8, 2], ['crack', 12, 3], ['chest', 22, 6], ['barrel', 1, 11], ['scrap', 15, 11], ['barrel', 22, 11], ['gears', 4, 12]],
+  scroll: [1, 6, 'Земля — тоже огромный магнит. Стрелка компаса — маленький магнит: она поворачивается вдоль магнитного поля Земли и показывает на север.'],
   map: [TOP, F, F, PIL, F, "#....m............m....#", F, PIL, F, "#.......m........s.m...#", F, F, F, BOT],
   start: [11, 12],
   intro: [[SP, 'Два ящика, две плиты. Верхний ящик железный, у нижнего свои полюса: слева N, справа S.'], [SP, 'Найди два магнита. F — поставить магнит на подставку или повернуть его другим полюсом, E — забрать обратно.']],
@@ -369,6 +386,8 @@ function consolePick(R, p, v) {
 }
 const R4 = {
   law: 'ohm', title: 'Комната 4. Тёмная мастерская',
+  props: [['shelf', 7, 0], ['gearsign', 13, 0], ['shelf', 19, 0], ['crate', 22, 4], ['crate', 22, 5], ['bench', 17, 6], ['bench', 18, 6], ['gears', 9, 6], ['comp', 21, 7], ['rope', 4, 9], ['lamp', 8, 11], ['lamp', 16, 11], ['barrel', 1, 12], ['scrap', 19, 12]],
+  scroll: [22, 12, 'Георг Ом открыл свой закон в 1827 году, и сначала учёные ему не поверили. Теперь в его честь названа единица сопротивления — ом.'],
   map: [TOP, F, PIT, PIT, "#M..K..................#", F, F, F, "#.....H.......R........#", F, PIL, F, F, BOT],
   start: [11, 12],
   intro: [[SP, 'Платформу через пропасть двигает мотор. Собери батарейки: F — вставить в держатель, E — вынуть.'], [SP, 'Рядом с мотором стоит пульт. На нём меняют напряжение и сопротивление. Слабый ток мотор не сдвинет, а сильный сожжёт предохранитель.']],
@@ -414,6 +433,8 @@ const R4 = {
 const EB = 45;                                     // v² шара: 6,7 м/с при g = 10
 const R5 = {
   law: null, title: 'Экзамен главы', openBook: true,
+  props: [['board', 6, 0], ['shelf', 13, 0], ['board', 18, 0], ['plant', 17, 4], ['plant', 22, 4], ['books', 21, 8], ['candle', 22, 9], ['chest', 1, 12], ['books', 2, 12], ['desk', 18, 12], ['desk', 20, 12]],
+  scroll: [22, 12, 'Физики не верят на слово: каждый закон в учебнике проверен тысячами опытов. Ты только что повторил четыре из них сам.'],
   map: [TOP, F, PIT, PIT, "#M.....................#", F, "#...m..........s.......#", F, "#.....H.......R........#", F, "#.Siiiiiiiiiiiiiiiiipp.#", F, F, BOT],
   start: [12, 12],
   intro: [[SP, 'Экзамен главы. Здесь всё вместе: шар, магнит и мотор платформы.'], [SP, 'Подсказок не будет. Настрой законы в учебнике и нажми «Запуск». Твои прошлые страницы — на вкладках сверху.']],
@@ -465,8 +486,121 @@ const R5 = {
   drawOver: sparkDraw,
   objects: R => [[10 * T + 14, () => G.drawBall(R.ball.x * T, 10 * T + 8, R.ball.z)], ...R.crates.map(c => [c.ty * T + 15, () => G.drawCrate(c.fx * T, c.ty * T, c.kind)])],
   lights: R => [...circuitLights(R), [C(4), 6 * T + 8, 26, 'rgba(176,124,255,.25)']],
-  page: () => '<h3>Экзамен главы сдан!</h3><p>Трение, магнит и закон Ома сработали вместе. Дверь открыта — выходи из учебника.</p>'
+  page: () => '<h3>Экзамен главы сдан!</h3><p>Трение, магнит и закон Ома сработали вместе. Но дверь ведёт не наружу… а на космодром.</p>'
 };
 
-G.ROOMS = [R1, R2, R3, R4, R5];
+/* =========================================================
+   Комната 6 (бонус). Космодром: первая космическая скорость
+   ========================================================= */
+const PL = [{ name: 'Земля', g: 9.8, R: 6371, c1: '#2e6fd1', c2: '#3fae5a' }, { name: 'Марс', g: 3.7, R: 3390, c1: '#b5482e', c2: '#d9774a' }];
+PL.forEach(p => { p.v1 = Math.sqrt(p.g * p.R * 1000) / 1000; });
+const WX = 2 * T, WY = 2 * T, WW = 20 * T, WH = 5 * T, PCX = WX + WW / 2, PCY = WY + WH / 2, RP = 24, R0 = 30;
+const V0 = 2 * Math.PI * R0 / 2.4, GM = V0 * V0 * R0;   // круговая орбита у поверхности: один оборот за 2,4 с
+const orbOut = k => k < .95 ? 0 : k <= 1.05 ? 1 : k < Math.SQRT2 ? 2 : 3;
+const WIN = '#.' + 'W'.repeat(20) + '.#';
+function spaceDraw(R) {
+  const P = PL[R.mission], t = G.time;
+  box(WX - 3, WY - 1, WW + 6, WH + 4, '#07040d'); box(WX - 2, WY, WW + 4, WH + 2, '#5a3d8a');
+  cx.save(); cx.beginPath(); cx.rect(WX, WY + 1, WW, WH); cx.clip();
+  box(WX, WY, WW, WH + 2, '#04020a');
+  for (let k = 0; k < 70; k++) { const hx = G.hash(k, 7), hy = G.hash(3, k), tw = G.RM ? 1 : (Math.sin(t * 2 + k) + 1) / 2; box(WX + ((hx * WW) | 0), WY + 1 + ((hy * WH) | 0), 1, 1, tw > .5 ? '#ffffff' : '#7a6aa8'); }
+  // целевая орбита
+  for (let a = 0; a < 6.28; a += .2) box(Math.round(PCX + Math.cos(a) * R0), Math.round(PCY + Math.sin(a) * R0), 1, 1, 'rgba(241,196,15,.5)');
+  // планета
+  cx.fillStyle = 'rgba(160,200,255,.18)'; cx.beginPath(); cx.arc(PCX, PCY, RP + 3, 0, 7); cx.fill();
+  cx.fillStyle = P.c1; cx.beginPath(); cx.arc(PCX, PCY, RP, 0, 7); cx.fill();
+  cx.fillStyle = P.c2; for (let k = 0; k < 7; k++) { const a = G.hash(k, R.mission + 1) * 6.28, r = G.hash(R.mission + 2, k) * RP * .75; cx.beginPath(); cx.arc(PCX + Math.cos(a) * r, PCY + Math.sin(a) * r, 3 + G.hash(k, k) * 5, 0, 7); cx.fill(); }
+  cx.fillStyle = 'rgba(0,0,0,.35)'; cx.beginPath(); cx.arc(PCX + 7, PCY + 5, RP, 0, 7); cx.arc(PCX, PCY, RP, 0, 7, true); cx.fill();
+  // спутник и след
+  const o = R.orb;
+  if (o && o.phase !== 'lift') {
+    cx.fillStyle = '#c9a6ff'; o.trail.forEach(([x, y], i) => { if (i % 2 === 0) cx.fillRect(Math.round(PCX + x), Math.round(PCY + y), 1, 1); });
+    if (!o.crash && !o.gone) { const x = Math.round(PCX + o.x), y = Math.round(PCY + o.y); box(x - 1, y - 1, 3, 3, '#ffffff'); box(x - 4, y, 3, 1, '#4fa3ff'); box(x + 2, y, 3, 1, '#4fa3ff'); }
+    if (o.crash) for (let k = 0; k < 10; k++) { const a = G.hash(k, 9) * 6.28, r = Math.min(1, o.ct * 3) * (4 + G.hash(9, k) * 6); box(Math.round(PCX + o.cxp + Math.cos(a) * r), Math.round(PCY + o.cyp + Math.sin(a) * r), 1, 1, k % 2 ? '#ffb347' : '#fff3a0'); }
+  }
+  cx.restore();
+}
+function rocketDraw(R) {
+  const x = C(10), base = 10 * T + 13, o = R.orb, lift = o && o.phase === 'lift' ? o.t * o.t * 260 : o ? 999 : 0;
+  if (lift > 300) return;
+  const y = Math.round(base - lift);
+  if (lift > 0) { const f = G.RM ? 0 : (G.time * 20 | 0) % 2; box(x - 3, y, 6, 4 + f * 2, '#ff6b2b'); box(x - 2, y, 4, 3 + f, '#fff3a0'); }
+  box(x - 5, y - 24, 10, 22, '#140f1f'); box(x - 4, y - 22, 8, 20, '#e8e8f0'); box(x - 4, y - 22, 2, 20, '#ffffff');
+  box(x - 3, y - 27, 6, 4, '#140f1f'); box(x - 2, y - 27, 4, 4, '#c0392b'); box(x - 1, y - 29, 2, 2, '#c0392b');
+  box(x - 2, y - 17, 4, 4, '#140f1f'); box(x - 1, y - 16, 2, 2, '#4fa3ff');
+  box(x - 8, y - 8, 4, 7, '#c0392b'); box(x + 4, y - 8, 4, 7, '#c0392b');
+  if (!lift) for (let k = 0; k < 3; k++) box(x - 4 + k * 3, y - 5, 2, 2, k < R.fuel ? '#5fe08a' : '#2b2f3d');
+}
+const R6 = {
+  law: 'orbit', title: 'Бонус. Космодром',
+  props: [['window', 7, 0], ['window', 14, 0], ['window', 19, 0], ['comp', 7, 9], ['comp', 16, 9], ['tank', 1, 8], ['tank', 22, 10], ['crate', 1, 12], ['lamp', 13, 12], ['crate', 22, 12]],
+  scroll: [22, 7, 'Первый искусственный спутник Земли запустили 4 октября 1957 года с космодрома Байконур — он в Казахстане! Спутник летел со скоростью около 8 км/с.'],
+  map: [TOP, F, WIN, WIN, WIN, WIN, WIN, F, F, "#............K.........#", "#.........X............#", F, F, BOT],
+  start: [5, 12],
+  intro: [[SP, 'Бонус! Дверь экзамена вела не наружу, а на космодром.'], [SP, 'Собери баллоны с топливом и заправь ракету кнопкой F. Скорость запуска задаётся в учебнике: подойди к пульту полёта или нажми Tab.'], [SP, 'Задача — вывести спутник на круговую орбиту. Сначала вокруг Земли, потом вокруг Марса.']],
+  init: () => ({ items: [item('fuel', 3, 11), item('fuel', 21, 8), item('fuel', 17, 12)], inv: { fuel: 0 }, fuel: 0, v: 3, mission: 0, done: [null, null], orb: null, seen: {} }),
+  goal: R => R.fuel < 3 ? `Заправь ракету: топливо ${R.fuel} из 3. Баллонов найдено: ${found(R, 'fuel')} из 3.` : `Миссия ${R.mission + 1} из 2: круговая орбита вокруг планеты ${PL[R.mission].name}. Подбери скорость в учебнике.`,
+  invText: R => `Баллоны в сумке: ${R.inv.fuel || 0}`,
+  passable: R => R.solved,
+  targets(R) {
+    if (R.solved) return [];
+    const L = itemTargets(R);
+    if (R.inv.fuel > 0 && R.fuel < 3) L.push({ x: C(10), y: 10 * T, r: 26, key: 'F', label: 'заправить ракету', act() { R.fuel++; R.inv.fuel--; G.sfx.place(); G.toast(R.fuel < 3 ? `Топливо: ${R.fuel} из 3` : 'Ракета заправлена! Задай скорость в учебнике'); } });
+    L.push({ x: C(13), y: 9 * T + 6, r: 24, label: 'пульт полёта: открыть учебник', act() { G.book.toggle(true); } });
+    return L;
+  },
+  tags: R => {
+    if (R.solved || R.sim) return [];
+    const P = PL[R.mission], t = [{ x: PCX, y: WY + WH - 1, text: `${P.name} · g = ${fmt(P.g)} м/с² · R = ${P.R} км` }, { x: 14 * T + 2, y: 9 * T + 8, text: '← Пульт полёта (E)', side: true }];
+    if (R.fuel < 3) t.push({ x: C(10), y: 10 * T - 18, text: `топливо ${R.fuel}/3` });
+    return t;
+  },
+  controls(R) {
+    const P = PL[R.mission], d = R.done[0];
+    return `<div class="grp"><p class="q">Миссия ${R.mission + 1} из 2 · ${P.name}</p><p class="note">g = ${fmt(P.g)} м/с² · радиус R = ${P.R} км${d ? `<br>Земля пройдена: круговая орбита при v = ${fmt(d)} км/с` : ''}</p>`
+      + `<div class="row"><input type="range" id="vs" min="5" max="120" step="1" value="${Math.round(R.v * 10)}" data-a="v" aria-label="Скорость запуска"><span class="val" id="vv">v = ${fmt(R.v)} км/с</span></div><p class="note">Топливо: ${R.fuel} из 3</p></div>`;
+  },
+  onControl(R, a, v) { if (a === 'v') R.v = v / 10; },
+  readouts(R) { const e = G.$('vv'); if (e) e.textContent = `v = ${fmt(R.v)} км/с`; },
+  predict: { q: 'что будет со спутником?', opts: ['упадёт на планету', 'круговая орбита', 'вытянутая орбита', 'улетит навсегда'] },
+  run(R) {
+    if (R.fuel < 3) return `Заправь ракету: топливо ${R.fuel} из 3`;
+    R.orb = { phase: 'lift', t: 0, k: R.v / PL[R.mission].v1, trail: [], x: 0, y: -R0, vx: 0, vy: 0, crash: false, gone: false, ct: 0, end: 0 };
+    G.sfx.rise(); return true;
+  },
+  simUpdate(R, dt) {
+    const o = R.orb; o.t += dt;
+    if (o.phase === 'lift') { if (o.t > .9) { o.phase = 'fly'; o.t = 0; o.vx = o.k * V0; } return null; }
+    if (!o.crash && !o.gone) {
+      for (let s = 0; s < 10; s++) {
+        const h = dt / 10, r = Math.hypot(o.x, o.y), a = GM / (r * r * r);
+        o.vx -= o.x * a * h; o.vy -= o.y * a * h; o.x += o.vx * h; o.y += o.vy * h;
+        const r2 = Math.hypot(o.x, o.y);
+        if (r2 <= RP) { o.crash = true; o.cxp = o.x; o.cyp = o.y; G.sfx.zap(); break; }
+        if (r2 > 420) { o.gone = true; break; }
+      }
+      if (o.trail.length < 900) o.trail.push([o.x, o.y]);
+    } else o.ct += dt;
+    const out = orbOut(o.k), long = out === 1 ? 2.6 : out === 2 ? 3.8 : 2.2;
+    if (!(o.crash && o.ct > .7) && !(o.gone && o.ct > .3) && o.t < long) return null;
+    R.seen[out] = true;
+    const msg = ['Слишком медленно: спутник упал на планету.', '', 'Слишком быстро: орбита вытянулась. Нужна круговая.', 'Скорость больше второй космической: спутник улетел навсегда!'][out];
+    if (out === 1 && R.mission === 0) { R.done[0] = R.v; R.mission = 1; R.fails = 0; return { next: true, out, msg: `Орбита вокруг Земли! v = ${fmt(R.v)} км/с. Теперь Марс: там g и радиус меньше.` }; }
+    if (out === 1) { R.done[1] = R.v; return { ok: true, out }; }
+    return { ok: false, out, msg };
+  },
+  hint: R => R.mission === 0
+    ? (R.fails >= 3 ? SP + ': для Земли попробуй около 8 км/с.' : R.fails >= 2 ? SP + ': падает — значит медленно, улетает — быстро. Ищи середину.' : '')
+    : (R.fails >= 3 ? SP + ': скорость круговой орбиты v = √(g·R). Радиус переведи в метры: 3390 км = 3 390 000 м.' : R.fails >= 1 ? SP + ': у Марса g и R меньше, чем у Земли. Значит, и скорость нужна меньше.' : ''),
+  reset(R) { R.orb = null; },
+  drawUnder: spaceDraw,
+  objects: R => [...itemObjects(R), [10 * T + 13, () => rocketDraw(R)]],
+  lights: R => { const L = [[PCX, PCY, 60, 'rgba(120,170,255,.18)']]; if (R.orb && R.orb.phase === 'lift') L.push([C(10), 10 * T + 13 - R.orb.t * R.orb.t * 260, 40, 'rgba(255,150,60,.5)']); return L; },
+  page(R) {
+    const [e, m] = R.done;
+    return `<h3>Закон 5. Первая космическая скорость</h3><p>Чтобы летать вокруг планеты по кругу и не падать, нужна скорость <b>v₁</b>. Она зависит от силы тяжести g и радиуса планеты R.</p><div class="fml">v₁ = √(g · R)</div><p>Медленнее — спутник падает. Быстрее — орбита вытягивается. Если скорость больше <b>второй космической v₂ = √2 · v₁</b> (у Земли 11,2 км/с), спутник улетает навсегда.</p><div class="mine"><b>Что сделал ты:</b><br>Земля: орбита при v = ${fmt(e)} км/с (точно: 7,9 км/с)<br>Марс: орбита при v = ${fmt(m)} км/с (точно: 3,5 км/с)${R.seen[3] ? '<br>А ещё ты разогнался до второй космической и отправил спутник в дальний космос.' : ''}</div>`;
+  }
+};
+
+G.ROOMS = [R1, R2, R3, R4, R5, R6];
 }

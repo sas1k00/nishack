@@ -1,7 +1,7 @@
 /* Порядок игры: титул → вопросы до → 5 комнат → вопросы после → итог. И главный цикл. */
 {
 const T = G.T;
-const fresh = () => ({ phase: 'title', room: 0, pages: {}, tab: null, pre: null, post: null });
+const fresh = () => ({ phase: 'title', room: 0, pages: {}, tab: null, pre: null, post: null, scrolls: {} });
 G.S = fresh();
 
 G.loadRoom = i => {
@@ -26,6 +26,7 @@ function finishRun(res) {
   let pm = '';
   if (room.predict && R.pred != null && res.out != null) pm = R.pred === res.out ? ' Предсказание сбылось!' : ` Ты предсказывал: «${room.predict.opts[R.pred]}».`;
   R.pred = null;
+  if (res.next) { G.toast(res.msg + pm, 6); G.sfx.win(); R.cool = 1.3; G.refresh(); return; }
   if (res.ok) { G.toast('Получилось!' + pm); G.solve(); }
   else { R.fails++; G.sfx.fail(); const h = room.hint ? room.hint(R) : ''; G.toast(res.msg + pm + (h ? ' ' + h : ''), 7); R.cool = 1.3; }
   G.refresh();
@@ -52,19 +53,19 @@ function title() {
   G.S.phase = 'title'; G.room = G.ROOMS[0]; G.R = Object.assign({ fails: 0, solved: false, inv: {} }, G.room.init());
   G.P.x = G.room.start[0] * T + 8; G.P.y = G.room.start[1] * T + 12; G.bake(); G.playing = false; G.refresh();
   G.card('<h3>Параграф. Подземелье законов</h3><p>Ты заперт внутри учебника физики. В каждой комнате — закрытая дверь и закон, который её открывает.</p><p>Никто не объяснит закон заранее: попробуй, ошибись, догадайся. Учебник запишет всё, что ты открыл.</p>', 'Начать', () =>
-    G.card('<h3>Сначала 4 вопроса</h3><p>Это не на оценку. В конце будут похожие вопросы — так видно, чему научила игра.</p>', 'Поехали', () =>
+    G.card(`<h3>Сначала ${G.TESTS.pre.length} вопросов</h3>`+'<p>Это не на оценку. В конце будут похожие вопросы — так видно, чему научила игра.</p>', 'Поехали', () =>
       G.runTest('pre', r => { G.S.pre = r; G.loadRoom(0); }), true), false);
 }
 function finish() {
   G.S.phase = 'done'; G.playing = false;
-  G.card('<h3>Ты выбрался из учебника!</h3><p>Все четыре страницы записаны. Ещё 4 вопроса — посмотрим, что изменилось.</p>', 'Дальше', () =>
+  G.card('<h3>Ты выбрался из учебника!</h3><p>Все страницы записаны. Ещё ' + G.TESTS.post.length + ' вопросов — посмотрим, что изменилось.</p>', 'Дальше', () =>
     G.runTest('post', r => { G.S.post = r; results(); }), true);
 }
 function results() {
   const S = G.S, pre = S.pre || [], post = S.post || [], cnt = a => a.filter(Boolean).length;
   const mark = v => v ? '<span class="ok">верно</span>' : '<span class="no">неверно</span>';
   const rows = G.TESTS.pre.map((q, i) => `<tr><td>${q.t}</td><td>${mark(pre[i])}</td><td>${mark(post[i])}</td></tr>`).join('');
-  G.card(`<h3>Итог</h3><p>До игры: <b>${cnt(pre)} из 4</b> · После игры: <b>${cnt(post)} из 4</b></p><table class="res"><tr><th>Тема</th><th>До</th><th>После</th></tr>${rows}</table><p>Для защиты: соберите такие итоги с 5–10 одноклассников.</p>`, 'Играть снова', () => { G.S = fresh(); title(); }, true);
+  G.card(`<h3>Итог</h3><p>До игры: <b>${cnt(pre)} из ${pre.length}</b> · После игры: <b>${cnt(post)} из ${post.length}</b></p><table class="res"><tr><th>Тема</th><th>До</th><th>После</th></tr>${rows}</table><p>Свитков найдено: <b>${Object.keys(S.scrolls || {}).length} из ${G.ROOMS.filter(r => r.scroll).length}</b></p><p>Для защиты: соберите такие итоги с 5–10 одноклассников.</p>`, 'Играть снова', () => { G.S = fresh(); title(); }, true);
 }
 
 /* ---------- главный цикл ---------- */
