@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Параграф: зона «Рычаг»</title>
+<meta name="claude:search" content="Играбельный прототип пиксельной квестовой игры с видом сверху, похожей на Soul Knight или Zelda. Герой собирает гири по полю, кладёт их на рычаг у реки и поднимает затонувший мост, а учебник физики сбоку записывает открытое правило рычага. Тёмная игровая рамка, пиксельная графика и бумажная страница учебника с живым рисунком рычага.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=PT+Sans:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#151827;--ink:#eef0f7;--mut:#a9afc4;--paper:#fbf8f1;--print:#1f1f24;--acc:#ffcf3f;--red:#d0342c;--frame:#0b0d16}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "PT Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(18px,3vw,36px);padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:700 clamp(32px,5vw,46px)/1.05 "Pixelify Sans","PT Sans",sans-serif;margin:0}
+h1 span{color:var(--acc)}
+.top p{margin:.4em 0 0;color:var(--mut);max-width:70ch}
+main.band{padding-top:0}
+.play{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:880px){.play{grid-template-columns:minmax(0,1fr)}}
+.screen{position:relative;border:4px solid var(--frame);border-radius:6px;box-shadow:0 0 0 3px #2b3150,0 20px 40px rgba(0,0,0,.5);background:#000;overflow:hidden}
+#g{display:block;width:100%;aspect-ratio:384/224;image-rendering:pixelated;image-rendering:crisp-edges}
+.keys{margin:12px 0 0;color:var(--mut);font-size:15px}
+.keys kbd{font:700 13px "PT Sans",sans-serif;padding:1px 6px;border:1.5px solid #4a5175;border-radius:4px;color:var(--ink)}
+#toast{position:absolute;left:50%;top:10px;transform:translateX(-50%);max-width:calc(100% - 24px);background:rgba(11,13,22,.92);border:2px solid #fff;color:#fff;padding:6px 14px;border-radius:4px;font:500 clamp(13px,1.6vw,17px)/1.3 "Pixelify Sans","PT Sans",sans-serif;pointer-events:none;opacity:0;transition:opacity .2s;text-align:center}
+#toast.on{opacity:1}
+#modal{position:absolute;inset:0;display:none;padding:12px}
+#modal.on{display:grid}
+#modal.dlg{align-items:end}
+#modal.card{place-items:center;background:rgba(8,10,18,.6)}
+.box{background:#11142a;border:3px solid #fff;border-radius:6px;padding:14px 16px;color:#fff;box-shadow:0 0 0 3px #000;width:100%;max-width:680px;max-height:100%;overflow:auto}
+#modal.dlg .box{max-width:none;cursor:pointer}
+.box .who{font:700 15px "Pixelify Sans","PT Sans",sans-serif;color:var(--acc)}
+.box .say{font-size:clamp(15px,1.7vw,18px);margin:.2em 0 0}
+.box .next{float:right;color:var(--mut);font-size:13px}
+.box h3{font:700 clamp(20px,2.4vw,26px)/1.1 "Pixelify Sans","PT Sans",sans-serif;margin:0 0 6px;color:var(--acc)}
+.box p{margin:.3em 0}
+.opts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+button{font:700 16px "PT Sans",sans-serif;min-height:44px;padding:0 16px;border-radius:6px;border:2px solid #fff;background:#2a3164;color:#fff;cursor:pointer}
+button:hover{background:#3a438a}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.paper{background:var(--paper);color:var(--print);border-radius:4px;padding:18px 20px}
+.box.paper{border-color:#d8cfbd;box-shadow:0 0 0 3px #000}
+.box.paper h3{color:var(--print);font-family:"PT Sans",sans-serif}
+.box.paper button{background:#1f2b5c;color:#fff;border-color:#1f2b5c}
+.fml{font:italic 700 clamp(22px,3vw,30px)/1.2 "PT Sans",serif;text-align:center;margin:10px 0;padding:8px;border:1.5px solid #d4cbb8;border-radius:4px;background:#fffdf7}
+.mine{background:#fff3c4;border-radius:4px;padding:8px 12px;margin-top:8px}
+.book{position:relative;box-shadow:0 20px 40px rgba(0,0,0,.45)}
+.book .run{margin:0;font-style:italic;color:#77777f;font-size:14px;border-bottom:1px solid #d6d1c4;padding-bottom:6px}
+.book h2{font:700 19px/1.2 "PT Sans",sans-serif;margin:16px 0 6px}
+#quest{margin:0;padding-left:1.4em}
+#quest li{margin:.2em 0;color:#8a8a92}
+#quest li.now{color:var(--print);font-weight:700}
+#quest li.ok{color:#2f7d3a;text-decoration:line-through}
+#fig{display:block;width:100%;height:190px}
+.cap{margin:2px 0 0;font-style:italic;font-size:14px;color:#55555c}
+.bars{display:grid;gap:6px;margin-top:10px;font-size:14px}
+.bars div{display:grid;grid-template-columns:9.5em minmax(0,1fr);align-items:center;gap:8px}
+.bars i{height:12px;background:#e7e1d3;border-radius:3px;overflow:hidden}
+.bars b{display:block;height:100%;width:0;transition:width .25s}
+#b1{background:#6b7a99}#b2{background:#c9822e}
+.jr{font-size:15px}
+.jr.empty{color:#8a8a92;font-style:italic;border:1.5px dashed #d0c9b8;border-radius:4px;padding:10px 12px}
+.pad{display:none;grid-template-columns:repeat(3,60px) 1fr;grid-template-rows:repeat(2,52px);gap:8px;margin-top:12px}
+.pad button{padding:0;font-size:20px;touch-action:none;user-select:none;-webkit-user-select:none}
+.pad .u{grid-column:2;grid-row:1}.pad .l{grid-column:1;grid-row:2}.pad .d{grid-column:2;grid-row:2}.pad .r{grid-column:3;grid-row:2}
+.pad .a{grid-column:4;grid-row:1/3;background:#8a3a2a;font-size:22px}
+@media (pointer:coarse){.pad{display:grid}}
+.notes .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:20px 48px}
+.notes h2{font:700 24px/1.1 "Pixelify Sans","PT Sans",sans-serif;margin:0 0 8px;color:var(--acc)}
+.notes ul{margin:0;padding-left:1.2em;color:var(--ink)}
+.notes li{margin:.3em 0}
+</style>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+  <h1>Параграф: зона <span>«Рычаг»</span></h1>
+  <p>Прототип одной зоны квестовой игры внутри учебника физики. Найди гири, положи их на рычаг и подними затонувший мост. Формулу никто не объясняет заранее: учебник справа запишет её, когда ты сам до неё дойдёшь.</p>
+</div></header>
+
+<main class="band"><div class="wrap play">
+  <div>
+    <div class="screen">
+      <canvas id="g" aria-label="Игровое поле: поле, река, рычаг и затонувший мост"></canvas>
+      <div id="toast"></div>
+      <div id="modal"></div>
+    </div>
+    <p class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> или стрелки — идти · <kbd>E</kbd> или пробел — взять, положить, говорить</p>
+    <div class="pad">
+      <button class="u" data-k="u" aria-label="Вверх">↑</button>
+      <button class="l" data-k="l" aria-label="Влево">←</button>
+      <button class="d" data-k="d" aria-label="Вниз">↓</button>
+      <button class="r" data-k="r" aria-label="Вправо">→</button>
+      <button class="a" data-k="act">E</button>
+    </div>
+  </div>
+
+  <aside class="book paper">
+    <p class="run">Физика · Глава 1. Простые механизмы</p>
+    <h2>Задание</h2>
+    <ol id="quest"></ol>
+    <h2>Рис. 1. Рычаг у реки</h2>
+    <canvas id="fig"></canvas>
+    <div class="bars">
+      <div><span>Мост поворачивает</span><i><b id="b1"></b></i></div>
+      <div><span>Гири поворачивают</span><i><b id="b2"></b></i></div>
+    </div>
+    <h2>Страница учебника</h2>
+    <div id="jr" class="jr empty">Страница пока пустая. Выполни квест, и учебник запишет то, что ты открыл.</div>
+  </aside>
+</div></main>
+
+<section class="band notes"><div class="wrap cols">
+  <div>
+    <h2>Что проверить в прототипе</h2>
+    <ul>
+      <li>Квест по схеме «собери → сделай → реши» без единой лекции.</li>
+      <li>Ошибка видна сразу: рисунок рычага и полоски показывают, кто перевешивает.</li>
+      <li>Параграф в конце пишет числа, которые поставил сам игрок.</li>
+      <li>Вопрос до игры и после: так меряется, научила ли игра.</li>
+    </ul>
+  </div>
+  <div>
+    <h2>Что заменить в джеме</h2>
+    <ul>
+      <li>Спрайты здесь нарисованы кодом. В игре берите готовые паки Kenney Tiny Town или 0x72 Dungeon (лицензия CC0).</li>
+      <li>В Godot это TileMap для карты и CharacterBody2D для героя.</li>
+      <li>Следующие зоны: § 2 Трение, § 3 Закон Ома, § 4 Архимед, потом экзамен главы.</li>
+    </ul>
+  </div>
+</div></section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const T=16,MW=24,MH=14,VW=MW*T,VH=MH*T;
+const MAP=[
+"TTTTTTTTTTTTTT~~TTTTTTTT",
+"T..f.....T....~~......fT",
+"T.........T...~~..T....T",
+"T..T..........~~.......T",
+"T......f......~~..r....T",
+"T.............~~.......T",
+"T,,,,,,,,,,,,,==,,,,,,.T",
+"T.....,.......~~.......T",
+"T..r..,.......~~..T....T",
+"T.....,LLLLPAA~~.......T",
+"T.....,.......~~...f...T",
+"T..f..........~~..T....T",
+"T.....r.......~~.......T",
+"TTTTTTTTTTTTTT~~TTTTTTTT"];
+const PIV=11,BROW=9,BM=8,BL=2,NEED=BM*BL,MAXM=20;
+const NPC={tx:12,ty:5},PG={tx:20,ty:6};
+const slotPos=d=>({x:(PIV-d)*T+8,y:BROW*T+12});
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const fresh=()=>({started:false,q:0,px:2.5*T,py:6.7*T,face:1,carry:-1,
+  w:[{m:1,x:3*T+8,y:2*T+12,slot:0},{m:2,x:9*T+8,y:12*T+12,slot:0},{m:3,x:12*T+8,y:2*T+12,slot:0}],
+  got:[0,0,0],pre:null,post:null,lift:0,ang:-1,stuck:0,hint:0,wasUp:false,fin:null});
+let S=fresh();
+
+/* ---------- canvas ---------- */
+const cv=$('g'),cx=cv.getContext('2d');cv.width=VW;cv.height=VH;cx.imageSmoothingEnabled=false;
+const PAL={k:'#1a1c2c',s:'#f4c39a',h:'#5d3a1a',b:'#3b6fd4',d:'#2a4b94',p:'#33334d',g:'#e8e8ee',r:'#8b5a2b'};
+function spr(rows){const c=document.createElement('canvas');c.width=rows[0].length;c.height=rows.length;const x=c.getContext('2d');rows.forEach((r,j)=>[...r].forEach((ch,i)=>{if(PAL[ch]){x.fillStyle=PAL[ch];x.fillRect(i,j,1,1)}}));return c}
+const HEAD=["...kkkkkk...","..khhhhhhk..",".khhhhhhhhk.",".khhssssshk.",".kssksskssk.",".kssssssssk.","..kssssssk..","..kbbbbbbk..",".kbbbbbbbbk.",".ksbbbbbbsk.","..kddddddk.."];
+const HERO=[spr([...HEAD,"..kppkkppk..","..kpk..kpk..","..kkk..kkk.."]),spr([...HEAD,"..kppkkppk..","...kpkkpk...","...kkkkkk..."])];
+const OLD=spr(["...kkkkkk...","..kggggggk..",".kggggggggk.",".kgssssssgk.",".kssksskssk.",".kgssssssgk.",".kggggggggk.","..kggggggk..",".krrggggrrk.",".ksrrrrrrsk.",".krrrrrrrrk.","..krrrrrrk..","..krrrrrrk..","..krrrrrrk..","..kkk..kkk.."]);
+const FONT={'1':'010110010010111','2':'111001111100111','3':'111001111001111','4':'101101111001001','E':'111100111100111'};
+function txt(s,x,y,col){cx.fillStyle=col;[...s].forEach((ch,n)=>{const f=FONT[ch];if(!f)return;for(let k=0;k<15;k++)if(f[k]==='1')cx.fillRect(x+n*4+k%3,y+Math.floor(k/3),1,1)})}
+const hash=(a,b)=>{let h=a*374761393+b*668265263;h=(h^(h>>13))*1274126177;return((h^(h>>16))>>>0)/4294967296};
+
+/* ---------- звук ---------- */
+let ac=null;
+function au(){if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){ac=null}}if(ac&&ac.state==='suspended')ac.resume().catch(()=>{});return ac}
+function tone(f,d,t,v,f2,delay){const a=ac;if(!a)return;const n=a.currentTime+(delay||0),o=a.createOscillator(),g=a.createGain();o.type=t;o.frequency.setValueAtTime(f,n);if(f2)o.frequency.exponentialRampToValueAtTime(f2,n+d);g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.0001,n+d);o.connect(g).connect(a.destination);o.start(n);o.stop(n+d)}
+function noise(d,v,fr){const a=ac;if(!a)return;const b=a.createBuffer(1,Math.ceil(a.sampleRate*d),a.sampleRate),c=b.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=(Math.random()*2-1)*(1-i/c.length);const s=a.createBufferSource();s.buffer=b;const f=a.createBiquadFilter();f.type='lowpass';f.frequency.value=fr;const g=a.createGain();g.gain.value=v;s.connect(f).connect(g).connect(a.destination);s.start()}
+const sfx={pick:()=>tone(520,.1,'square',.05,880),place:()=>{tone(140,.15,'square',.07,70);noise(.1,.08,600)},
+  blip:()=>tone(660,.04,'square',.025),step:()=>noise(.03,.025,500),rise:()=>{noise(.9,.12,300);tone(110,.8,'sawtooth',.03,220)},
+  win:()=>[523,659,784,1047].forEach((f,i)=>tone(f,.18,'square',.05,0,i*.11)),page:()=>noise(.35,.1,2500)};
+
+/* ---------- логика ---------- */
+const moment=()=>S.w.reduce((s,w)=>s+(w.slot?w.m*w.slot:0),0);
+const isUp=()=>S.lift>.95&&moment()>=NEED;
+function tileAt(x,y){const tx=Math.floor(x/T),ty=Math.floor(y/T);return(tx<0||ty<0||tx>=MW||ty>=MH)?'T':MAP[ty][tx]}
+function blocked(x,y){
+  const c=tileAt(x,y),tx=Math.floor(x/T),ty=Math.floor(y/T);
+  if(c==='T'||c==='r'||c==='P'||c==='~')return true;
+  if(c==='='&&!isUp())return true;
+  if(tx===NPC.tx&&ty===NPC.ty)return true;
+  return false;
+}
+const free=(x,y)=>!blocked(x-5,y-4)&&!blocked(x+5,y-4)&&!blocked(x-5,y+1)&&!blocked(x+5,y+1);
+
+function target(){
+  let best=null,bd=1e9;const X=S.px,Y=S.py-4;
+  const see=(o,x,y,r)=>{const d=Math.hypot(x-X,y-Y);if(d<r&&d<bd){bd=d;best=o}};
+  see({k:'npc',x:NPC.tx*T+8,y:NPC.ty*T-2},NPC.tx*T+8,NPC.ty*T+10,22);
+  if(S.carry<0)S.w.forEach((w,i)=>see({k:'pick',i,x:w.x,y:w.y-16},w.x,w.y-4,15));
+  else for(let d=1;d<=4;d++){if(S.w.some(w=>w.slot===d))continue;const p=slotPos(d);see({k:'place',d,x:p.x,y:p.y-18},p.x,p.y-4,13)}
+  if(S.q===3)see({k:'page',x:PG.tx*T+8,y:PG.ty*T-4},PG.tx*T+8,PG.ty*T+8,20);
+  if(!best&&S.carry>=0){const c=tileAt(S.px,S.py);if(c!=='='&&c!=='L'&&c!=='A')best={k:'drop'}}
+  return best;
+}
+
+function act(){
+  if(ui)return uiNext();
+  if(!S.started)return;
+  const t=target();if(!t)return;
+  if(t.k==='npc')talk();
+  else if(t.k==='pick'){
+    const w=S.w[t.i];w.slot=0;S.carry=t.i;sfx.pick();
+    if(!S.got[t.i]){S.got[t.i]=1;const n=S.got.filter(Boolean).length;toast(n<3?`Гиря ${w.m} кг найдена · ${n} из 3`:'Все гири найдены! Неси их к рычагу');if(n===3&&S.q===1)S.q=2}
+  }
+  else if(t.k==='place'){const w=S.w[S.carry],p=slotPos(t.d);w.slot=t.d;w.x=p.x;w.y=p.y;S.carry=-1;sfx.place()}
+  else if(t.k==='drop'){const w=S.w[S.carry];w.x=S.px;w.y=S.py+2;w.slot=0;S.carry=-1;sfx.place()}
+  else if(t.k==='page')openJournal();
+  renderQuest();
+}
+
+function talk(){
+  const N='Мостовщик';
+  if(S.q===0){dialog([[N,'Эх, беда! Мост ушёл под воду, а мне на тот берег.'],[N,'Мост поднимает вон тот рычаг: бревно с опорой у реки.'],[N,'Только нужен противовес. Внук раскидал мои гири по всему полю...'],[N,'Найди гири и положи их на бревно. Цифры на земле — это шаги от опоры.']],()=>{S.q=1;renderQuest();toast('Новое задание: собери гири')});return}
+  if(S.q<3){const L=[[N,'Клади гири на бревно и смотри на мост. Поднимется?']];if(S.hint>=1)L.push([N,'Мой дед говорил: тяжёлое ставь подальше от опоры.']);dialog(L);return}
+  if(S.q===3){dialog([[N,'Получилось! На том берегу лежит страница учебника. Забери её.']]);return}
+  dialog([[N,'Спасибо, теперь и я перейду. Учись дальше!']]);
+}
+
+/* ---------- окна ---------- */
+let ui=null;const md=$('modal');
+function closeUI(){ui=null;md.className='';md.innerHTML=''}
+function dialog(lines,done){ui={t:'dlg',lines,i:0,done};showLine()}
+function showLine(){const [w,s]=ui.lines[ui.i];md.className='on dlg';md.innerHTML=`<div class="box"><span class="next">E — дальше</span><div class="who"></div><p class="say"></p></div>`;md.querySelector('.who').textContent=w;md.querySelector('.say').textContent=s;sfx.blip()}
+function uiNext(){if(!ui)return;if(ui.t==='dlg'){ui.i++;if(ui.i>=ui.lines.length){const d=ui.done;closeUI();d&&d()}else showLine()}else if(ui.t==='card'&&ui.go)ui.go()}
+md.addEventListener('click',e=>{if(ui&&ui.t==='dlg')uiNext()});
+function card(html,btn,go,paper){ui={t:'card',go:()=>{closeUI();go()}};md.className='on card';md.innerHTML=`<div class="box${paper?' paper':''}">${html}<div class="opts"><button id="mbtn">${btn}</button></div></div>`;$('mbtn').onclick=()=>ui&&ui.go();$('mbtn').focus({preventScroll:true})}
+function ask(html,opts,right,done,paper){
+  ui={t:'ask'};md.className='on card';
+  md.innerHTML=`<div class="box${paper?' paper':''}">${html}<div class="opts">${opts.map((o,i)=>`<button data-i="${i}">${o}</button>`).join('')}</div></div>`;
+  md.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{au();const i=+b.dataset.i;closeUI();done(i===right?'верно':(i===opts.length-1?'не знал':'неверно'))});
+}
+let tt=0;function toast(s){const t=$('toast');t.textContent=s;t.classList.add('on');tt=3.2}
+
+function intro(){
+  ask(`<h3>§ 1. Рычаг</h3><p>Ты внутри учебника физики. Прежде чем начать — один вопрос. Не на оценку: в конце сравним.</p><p><b>Слева на рычаге груз 6 кг в 1 шаге от опоры. Справа гиря 2 кг. В скольких шагах от опоры её поставить, чтобы рычаг уравновесился?</b></p>`,
+    ['1 шаг','2 шага','3 шага','4 шага','Не знаю'],2,r=>{S.pre=r;S.started=true;toast('Иди к мостовщику у реки');renderQuest()});
+}
+function openJournal(){
+  S.q=4;sfx.page();renderQuest();
+  const on=S.w.filter(w=>w.slot).sort((a,b)=>b.m-a.m),M=moment();
+  const parts=on.map(w=>`${w.m} кг × ${w.slot}`).join(' + ');
+  const extra=M>NEED?` Это больше ${NEED}, поэтому рычаг перевесил в сторону гирь и поднял мост.`:' Ровно столько же, сколько у моста, поэтому рычаг уравновесился и поднял мост.';
+  const html=`<h3>§ 1. Правило рычага</h3><p>Рычаг поворачивается туда, где <b>вес × плечо</b> больше. <b>Плечо</b> — это расстояние от опоры до груза.</p><div class="fml">F₁ · l₁ = F₂ · l₂</div><div class="mine"><b>Что сделал ты:</b><br>Мост: ${BM} кг × ${BL} = ${NEED}<br>Гири: ${parts} = ${M}.${extra}</div>`;
+  $('jr').className='jr';$('jr').innerHTML=html.replace('<h3>','<p><b>').replace('</h3>','</b></p>');
+  S.fin=html;
+  card(html,'Дальше',()=>{
+    ask(`<h3>Последний вопрос</h3><p><b>Слева груз 8 кг в 1 шаге от опоры. Справа гиря 2 кг. В скольких шагах от опоры её поставить, чтобы рычаг уравновесился?</b></p>`,['1 шаг','2 шага','3 шага','4 шага','Не знаю'],3,r=>{S.post=r;S.q=5;renderQuest();sfx.win();results()},true);
+  },true);
+}
+function results(){
+  card(`<h3>Зона пройдена!</h3><p>До игры: <b>${S.pre||'пропущено'}</b> · После игры: <b>${S.post}</b></p><p>Так и меряйте эффект для защиты: один вопрос до, один после, на 5–10 одноклассниках.</p><p>В полной игре дальше: § 2 Трение, § 3 Закон Ома, § 4 Архимед и экзамен главы.</p>`,'Пройти заново',()=>{S=fresh();$('jr').className='jr empty';$('jr').textContent='Страница пока пустая. Выполни квест, и учебник запишет то, что ты открыл.';renderQuest();intro()},true);
+}
+
+function renderQuest(){
+  const n=S.got.filter(Boolean).length;
+  const st=[['Поговори с мостовщиком у реки',S.q>=1],[`Собери гири (${n} из 3)`,n===3||S.q>=3],['Подними мост рычагом',S.q>=3],['Перейди реку и забери страницу учебника',S.q>=4]];
+  let cur=st.findIndex(s=>!s[1]);
+  $('quest').innerHTML=st.map((s,i)=>`<li class="${s[1]?'ok':i===cur?'now':''}">${s[0]}</li>`).join('');
+}
+
+/* ---------- ввод ---------- */
+const keys={u:0,d:0,l:0,r:0};
+const KM={ArrowUp:'u',KeyW:'u',ArrowDown:'d',KeyS:'d',ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r'};
+addEventListener('keydown',e=>{
+  if(e.target.tagName==='BUTTON'&&(e.code==='Space'||e.code==='Enter'))return;
+  const k=KM[e.code];
+  if(k){keys[k]=1;e.preventDefault();au()}
+  if(e.code==='KeyE'||e.code==='Space'||e.code==='Enter'){e.preventDefault();au();if(!e.repeat)act()}
+});
+addEventListener('keyup',e=>{const k=KM[e.code];if(k)keys[k]=0});
+addEventListener('blur',()=>{keys.u=keys.d=keys.l=keys.r=0});
+for(const b of document.querySelectorAll('.pad button')){
+  const k=b.dataset.k;
+  b.addEventListener('pointerdown',e=>{e.preventDefault();au();if(k==='act')act();else keys[k]=1});
+  if(k!=='act')for(const ev of['pointerup','pointerleave','pointercancel'])b.addEventListener(ev,()=>{keys[k]=0});
+}
+
+/* ---------- обновление ---------- */
+let walk=0,stepT=0,time=0;
+function update(dt){
+  const M=moment();
+  if(!ui&&S.started){
+    let vx=keys.r-keys.l,vy=keys.d-keys.u;const L=Math.hypot(vx,vy)||1;vx=vx/L*72*dt;vy=vy/L*72*dt;
+    if(vx){S.face=Math.sign(vx);if(free(S.px+vx,S.py))S.px+=vx}
+    if(vy&&free(S.px,S.py+vy))S.py+=vy;
+    if(vx||vy){walk+=dt;stepT-=dt;if(stepT<=0){stepT=.28;sfx.step()}}
+  }
+  const up=M>=NEED;
+  S.ang+=((up?1:-1)-S.ang)*Math.min(1,dt*5);
+  S.lift+=((up?1:0)-S.lift)*Math.min(1,dt*1.6);
+  if(up&&!S.wasUp){sfx.rise();if(S.q<3){S.q=3;renderQuest();setTimeout(()=>toast('Мост поднялся! Перейди на тот берег'),700)}}
+  S.wasUp=up;
+  if(!up&&tileAt(S.px,S.py)==='='){S.px=13*T+8;S.py=6.7*T}
+  if(S.q<3&&S.w.every(w=>w.slot)&&!up){S.stuck+=dt;
+    if(S.stuck>10&&S.hint<1){S.hint=1;toast('Мостовщик: тяжёлое ставь подальше от опоры!')}
+    if(S.stuck>25&&S.hint<2){S.hint=2;toast('Мостовщик: каждый шаг от опоры будто умножает вес гири')}
+  }else S.stuck=0;
+  if(tt>0){tt-=dt;if(tt<=0)$('toast').classList.remove('on')}
+}
+
+/* ---------- отрисовка карты ---------- */
+function ground(){
+  for(let ty=0;ty<MH;ty++)for(let tx=0;tx<MW;tx++){
+    const c=MAP[ty][tx],x=tx*T,y=ty*T;
+    if(c==='~'||c==='='){
+      cx.fillStyle='#3b7dd8';cx.fillRect(x,y,T,T);
+      cx.fillStyle='#69a3ee';
+      for(let k=0;k<3;k++){const yy=(k*6+Math.floor(RM?0:time*5)+tx*3)%16;cx.fillRect(x+((k*5+tx)%10),y+yy,5,1)}
+      continue;
+    }
+    if(c===','){cx.fillStyle='#c9a066';cx.fillRect(x,y,T,T);cx.fillStyle='#b38a52';for(let k=0;k<4;k++){const h=hash(tx*7+k,ty);cx.fillRect(x+Math.floor(h*15),y+Math.floor(hash(ty+k,tx)*15),1,1)}}
+    else{cx.fillStyle='#5aa84a';cx.fillRect(x,y,T,T);
+      for(let k=0;k<5;k++){const h=hash(tx+k*13,ty*3+k);cx.fillStyle=h>.5?'#4c9a3f':'#6dbb59';cx.fillRect(x+Math.floor(h*15),y+Math.floor(hash(ty*5+k,tx+k)*15),1,2)}}
+    if(c==='f'){cx.fillStyle='#ff5d73';cx.fillRect(x+4,y+5,2,2);cx.fillStyle='#ffd23f';cx.fillRect(x+10,y+10,2,2);cx.fillStyle='#fff';cx.fillRect(x+11,y+4,2,2)}
+    if(tx<MW-1&&MAP[ty][tx+1]==='~'&&c!=='T'){cx.fillStyle='#d9c48a';cx.fillRect(x+13,y,3,T)}
+    if(tx>0&&MAP[ty][tx-1]==='~'&&c!=='T'){cx.fillStyle='#d9c48a';cx.fillRect(x,y,3,T)}
+  }
+  // мост
+  const a=.22+.78*S.lift;cx.save();cx.globalAlpha=a;
+  for(let tx=14;tx<=15;tx++){const x=tx*T,y=6*T;cx.fillStyle='#a0703f';cx.fillRect(x,y+1,T,14);cx.fillStyle='#6e4a25';for(let k=0;k<T;k+=4)cx.fillRect(x+k,y+1,1,14);cx.fillStyle='#4a2e14';cx.fillRect(x,y,T,2);cx.fillRect(x,y+14,T,2)}
+  cx.restore();
+  if(S.lift<.9){cx.fillStyle='rgba(105,163,238,'+(.6*(1-S.lift))+')';for(let k=0;k<4;k++)cx.fillRect(14*T+((k*9+Math.floor(time*8))%30),6*T+3+k*3,4,1)}
+  // рычаг
+  const by=BROW*T+5;
+  cx.fillStyle='#4a2e14';cx.fillRect(7*T,by-1,7*T,8);
+  cx.fillStyle='#9b6b3a';cx.fillRect(7*T+1,by,7*T-2,6);
+  cx.fillStyle='#b98450';cx.fillRect(7*T+1,by,7*T-2,1);
+  cx.fillStyle='#7d5229';for(let x=7*T+5;x<14*T;x+=7)cx.fillRect(x,by+3,3,1);
+  // опора
+  const px=PIV*T+8;cx.fillStyle='#1a1c2c';cx.beginPath();cx.moveTo(px,by-3);cx.lineTo(px-7,by+11);cx.lineTo(px+7,by+11);cx.closePath();cx.fill();
+  cx.fillStyle='#8d93a3';cx.beginPath();cx.moveTo(px,by-1);cx.lineTo(px-5,by+10);cx.lineTo(px+5,by+10);cx.closePath();cx.fill();
+  // цепь к мосту
+  cx.fillStyle='#c7ccd8';const x0=13*T+12,y0=by,x1=14*T+3,y1=6*T+14;for(let k=0;k<=12;k++){const t=k/12;cx.fillRect(Math.round(x0+(x1-x0)*t),Math.round(y0+(y1-y0)*t),1,1)}
+  // отметки шагов
+  for(let d=1;d<=4;d++){const x=(PIV-d)*T+8;cx.fillStyle='#f6f1e0';cx.fillRect(x,by+8,1,3);txt(String(d),x-1,by+13,'#f6f1e0')}
+}
+function tree(tx,ty){const x=tx*T,y=ty*T;
+  cx.fillStyle='rgba(0,0,0,.18)';cx.fillRect(x+3,y+13,10,3);
+  cx.fillStyle='#6b4220';cx.fillRect(x+6,y+9,4,6);
+  cx.fillStyle='#1d4a24';cx.beginPath();cx.arc(x+8,y+6,8,0,7);cx.fill();
+  cx.fillStyle='#2f7d3a';cx.beginPath();cx.arc(x+8,y+6,6.5,0,7);cx.fill();
+  cx.fillStyle='#46a64f';cx.beginPath();cx.arc(x+6,y+4,3,0,7);cx.fill();
+}
+function rock(tx,ty){const x=tx*T,y=ty*T;cx.fillStyle='#1a1c2c';cx.fillRect(x+2,y+5,12,10);cx.fillStyle='#8d93a3';cx.fillRect(x+3,y+6,10,8);cx.fillStyle='#b3b8c6';cx.fillRect(x+4,y+7,4,2)}
+function weight(x,y,m){x=Math.round(x);y=Math.round(y);
+  cx.fillStyle='rgba(0,0,0,.25)';cx.fillRect(x-6,y-1,12,2);
+  cx.fillStyle='#1a1c2c';cx.fillRect(x-3,y-13,6,3);cx.fillRect(x-6,y-10,12,10);
+  cx.fillStyle='#5b6170';cx.fillRect(x-2,y-12,4,1);cx.fillRect(x-5,y-9,10,8);
+  cx.fillStyle='#7b8294';cx.fillRect(x-5,y-9,10,1);
+  txt(String(m),x-1,y-7,'#ffd23f');
+}
+function drawPage(){if(S.q>=4)return;const x=PG.tx*T,y=PG.ty*T,b=RM?0:Math.round(Math.sin(time*3)*1.5);
+  cx.fillStyle='rgba(255,230,120,.25)';cx.beginPath();cx.arc(x+8,y+6,9,0,7);cx.fill();
+  cx.fillStyle='#1a1c2c';cx.fillRect(x+3,y+b,10,13);cx.fillStyle='#fbf8f1';cx.fillRect(x+4,y+1+b,8,11);
+  cx.fillStyle='#9aa0b0';for(let k=0;k<4;k++)cx.fillRect(x+5,y+3+k*2+b,6,1);
+}
+function prompt(){
+  if(ui||!S.started)return;const t=target();if(!t||t.k==='drop')return;
+  const b=RM?0:Math.round(Math.sin(time*6)),x=Math.round(t.x)-5,y=Math.round(t.y)-10+b;
+  cx.fillStyle='#1a1c2c';cx.fillRect(x-1,y-1,11,11);cx.fillStyle='#fff';cx.fillRect(x,y,9,9);txt('E',x+3,y+2,'#1a1c2c');
+}
+function render(){
+  ground();
+  const objs=[];
+  for(let ty=0;ty<MH;ty++)for(let tx=0;tx<MW;tx++){const c=MAP[ty][tx];if(c==='T')objs.push([ty*T+15,()=>tree(tx,ty)]);else if(c==='r')objs.push([ty*T+14,()=>rock(tx,ty)])}
+  objs.push([NPC.ty*T+15,()=>{const x=NPC.tx*T+2,y=NPC.ty*T+1;cx.fillStyle='rgba(0,0,0,.25)';cx.fillRect(x+1,y+14,10,2);cx.drawImage(OLD,x,y);if(S.q===0){const b=RM?0:Math.round(Math.sin(time*5));cx.fillStyle='#ffd23f';cx.fillRect(x+5,y-8+b,2,5);cx.fillRect(x+5,y-2+b,2,2)}}]);
+  objs.push([PG.ty*T+13,drawPage]);
+  S.w.forEach((w,i)=>{if(i!==S.carry)objs.push([w.y,()=>weight(w.x,w.y,w.m)])});
+  objs.push([S.py,()=>{
+    const x=Math.round(S.px),y=Math.round(S.py),moving=keys.u||keys.d||keys.l||keys.r,fr=moving&&!ui?Math.floor(walk*8)%2:0;
+    cx.fillStyle='rgba(0,0,0,.25)';cx.fillRect(x-5,y,10,2);
+    cx.save();if(S.face<0){cx.translate(x*2,0);cx.scale(-1,1)}cx.drawImage(HERO[fr],x-6,y-14);cx.restore();
+    if(S.carry>=0)weight(x,y-14,S.w[S.carry].m);
+  }]);
+  objs.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]());
+  prompt();
+}
+
+/* ---------- рисунок в учебнике ---------- */
+const fg=$('fig'),fx=fg.getContext('2d');let FW=300;const FH=190;
+const ro=new ResizeObserver(()=>{FW=fg.clientWidth||300;const r=devicePixelRatio||1;fg.width=Math.round(FW*r);fg.height=Math.round(FH*r)});ro.observe(fg);
+function fig(){
+  const r=devicePixelRatio||1;fx.setTransform(r,0,0,r,0,0);fx.clearRect(0,0,FW,FH);
+  const u=Math.min((FW-20)/7.4,40),pv={x:10+2.6*u,y:84},a=S.ang*.15;
+  const rp=(d,h)=>({x:pv.x+Math.cos(a)*d*u-Math.sin(a)*(h||0),y:pv.y+Math.sin(a)*d*u+Math.cos(a)*(h||0)});
+  const ink='#26262c';fx.lineJoin='round';
+  // мост на цепи
+  const L=rp(-2),bw=Math.min(64,1.7*u),by=L.y+50;
+  fx.strokeStyle='#8a8a92';fx.setLineDash([3,3]);fx.lineWidth=1.5;fx.beginPath();fx.moveTo(L.x,L.y);fx.lineTo(L.x,by);fx.stroke();fx.setLineDash([]);
+  fx.fillStyle='#d9b98c';fx.strokeStyle=ink;fx.lineWidth=1.5;fx.fillRect(L.x-bw/2,by,bw,10);fx.strokeRect(L.x-bw/2,by,bw,10);
+  fx.fillStyle=ink;fx.font='700 13px "PT Sans",sans-serif';fx.textAlign='center';fx.fillText('мост 8 кг',L.x,by+24>FH-4?by-6:by+24);
+  // вода
+  fx.fillStyle='rgba(120,170,225,.55)';fx.fillRect(0,150,pv.x-.4*u,FH-150);
+  fx.strokeStyle='#4f86c6';fx.lineWidth=1.2;fx.beginPath();for(let x=0;x<pv.x-.4*u;x+=4)fx.lineTo(x,150+Math.sin(x*.3+time*2)*1.2);fx.stroke();
+  // опора
+  fx.fillStyle='#cfd3dc';fx.strokeStyle=ink;fx.lineWidth=1.5;fx.beginPath();fx.moveTo(pv.x,pv.y+3);fx.lineTo(pv.x-13,pv.y+34);fx.lineTo(pv.x+13,pv.y+34);fx.closePath();fx.fill();fx.stroke();
+  fx.beginPath();fx.moveTo(pv.x-.4*u,pv.y+34);fx.lineTo(FW-6,pv.y+34);fx.stroke();
+  fx.fillStyle='#55555c';fx.font='italic 13px "PT Sans",sans-serif';fx.fillText('опора',pv.x,pv.y+50);
+  // бревно
+  const p=[rp(-2.3,-4),rp(4.4,-4),rp(4.4,4),rp(-2.3,4)];
+  fx.fillStyle='#c89a62';fx.beginPath();p.forEach((q,i)=>i?fx.lineTo(q.x,q.y):fx.moveTo(q.x,q.y));fx.closePath();fx.fill();fx.stroke();
+  // шаги
+  fx.fillStyle=ink;fx.font='13px "PT Sans",sans-serif';
+  for(let d=1;d<=4;d++){const t1=rp(d,4),t2=rp(d,9),lb=rp(d,21);fx.beginPath();fx.moveTo(t1.x,t1.y);fx.lineTo(t2.x,t2.y);fx.stroke();fx.fillText(String(d),lb.x,lb.y)}
+  // гири
+  for(const w of S.w){if(!w.slot)continue;const q=rp(w.slot,-4),h=10+w.m*4,ww=Math.min(u*.8,14+w.m*3);
+    fx.fillStyle='#5b6170';fx.fillRect(q.x-ww/2,q.y-h,ww,h);fx.strokeRect(q.x-ww/2,q.y-h,ww,h);
+    fx.fillStyle=ink;fx.font='700 12px "PT Sans",sans-serif';fx.fillText(w.m+' кг',q.x,q.y-h-4)}
+  fx.textAlign='left';
+  const M=moment();
+  $('b1').style.width=(NEED/MAXM*100)+'%';$('b2').style.width=Math.min(100,M/MAXM*100)+'%';
+}
+
+/* ---------- цикл ---------- */
+let lt=performance.now();
+function frame(t){const dt=Math.min(.05,Math.max(0,(t-lt)/1000));lt=t;time+=dt;update(dt);render();fig();requestAnimationFrame(frame)}
+function start(d){
+  if(d&&Array.isArray(d.w)&&d.w.length===3){S=Object.assign(fresh(),d)}
+  renderQuest();
+  if(S.fin&&S.q>=4){$('jr').className='jr';$('jr').innerHTML=S.fin.replace('<h3>','<p><b>').replace('</h3>','</b></p>')}
+  if(!S.started)intro();else if(S.q===4)openJournal();else if(S.q>=5)results();
+  requestAnimationFrame(frame);
+}
+window.claude?.hot?.snapshot?.(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
