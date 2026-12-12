@@ -15,8 +15,16 @@ G.book = {
     const pg = $('page');
     if (S.tab && S.pages[S.tab]) { pg.className = 'page'; pg.innerHTML = S.pages[S.tab]; }
     else { pg.className = 'page empty'; pg.textContent = 'Учебник пока пустой. Каждый закон, который ты откроешь, появится здесь.'; }
+    const bar = $('goalBar'), btn = $('bookBtn');
+    if (!room || !R || S.phase !== 'play') { bar.textContent = ''; btn.classList.remove('need'); }
     if (!room || !R) { $('goal').textContent = ''; $('ctl').innerHTML = ''; return; }
-    $('goal').textContent = R.solved ? 'Готово! Дверь открыта — иди к ней.' : room.goal(R);
+    const goal = R.solved ? 'Готово! Дверь открыта — иди к ней.' : room.goal(R);
+    $('goal').textContent = goal;
+    if (S.phase === 'play') {
+      bar.innerHTML = '<b></b><span></span>'; bar.firstChild.textContent = room.title; bar.lastChild.textContent = goal;
+      // «!» на кнопке учебника, пока там ждёт предсказание или настройка
+      btn.classList.toggle('need', !!(room.run && !R.solved && !R.sim && ((room.predict && R.pred == null) || room.openBook)) && !G.book.isOpen());
+    }
     let h = room.controls ? room.controls(R) : '';
     if (room.run && !R.solved) {
       if (room.predict) {
@@ -29,7 +37,22 @@ G.book = {
     $('ctl').innerHTML = h;
   }
 };
+G.book.isOpen = () => $('book').classList.contains('open');
+G.book.toggle = force => {
+  const el = $('book'), open = force == null ? !el.classList.contains('open') : force;
+  if (open === el.classList.contains('open')) return;
+  el.classList.toggle('open', open); $('bookBtn').setAttribute('aria-expanded', open);
+  if (open) G.sfx.page(); else if (el.contains(document.activeElement)) document.activeElement.blur();
+  G.book.render();
+};
 G.refresh = () => G.book.render();
+$('bookBtn').addEventListener('click', () => { G.au(); G.book.toggle(); });
+$('closeBook').addEventListener('click', () => G.book.toggle(false));
+$('goalBar').addEventListener('click', () => { G.au(); G.book.toggle(true); });
+const fs = $('fsBtn');
+if (!document.fullscreenEnabled) fs.hidden = true;
+fs.addEventListener('click', () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => G.toast('Браузер не разрешил полноэкранный режим. Попробуй F11.')); });
+document.addEventListener('fullscreenchange', () => { fs.textContent = document.fullscreenElement ? '⛶ Выйти' : '⛶ Экран'; });
 
 $('tabs').addEventListener('click', e => {
   const b = e.target.closest('[data-tab]'); if (!b) return;

@@ -9,14 +9,14 @@ G.loadRoom = i => {
   G.room = G.ROOMS[i];
   G.R = Object.assign({ fails: 0, solved: false, pred: null, sim: false, cool: 0, inv: {} }, G.room.init());
   const [sx, sy] = G.room.start; G.P.x = sx * T + 8; G.P.y = sy * T + 12; G.P.face = 1;
-  G.bake(); G.playing = false; G.refresh();
-  G.dialog(G.room.intro, () => { G.playing = true; G.toast(G.room.title); });
+  G.bake(); G.playing = false; G.book.toggle(false); G.refresh();
+  G.dialog(G.room.intro, () => { G.playing = true; const tb = matchMedia('(pointer:coarse)').matches ? 'Кнопка «Учебник»' : 'Учебник (Tab)', tip = G.room.openBook ? 'Настрой законы в учебнике' : G.room.run ? tb + ': предсказание и запуск' : i === 0 ? tb + ': задание и страницы' : ''; if (tip) G.toast(tip, 4); if (G.room.openBook) G.book.toggle(true); G.refresh(); });
 };
 
 G.runSim = () => {
   const R = G.R, room = G.room;
   if (!R || !room.run || R.solved || R.sim || R.cool > 0 || !G.playing || G.ui) return;
-  if (room.predict && R.pred == null) { G.toast('Сначала выбери предсказание в учебнике'); return; }
+  if (room.predict && R.pred == null) { G.book.toggle(true); G.toast('Сначала выбери предсказание в учебнике'); return; }
   const r = room.run(R);
   if (typeof r === 'string') { G.toast(r); return; }
   R.sim = true; G.sfx.run(); G.refresh();
