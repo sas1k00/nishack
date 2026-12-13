@@ -508,10 +508,14 @@ G.dust = [];
 G.updatePlayer = dt => {
   const P = G.P; P.moving = false; if (P.hop > 0) P.hop = Math.max(0, P.hop - dt);
   if (G.ui || !G.playing || G.fadeA > 0 || (G.R && G.R.sim && G.room.lockMove)) return;
-  let vx = G.keys.r - G.keys.l, vy = G.keys.d - G.keys.u;
+  let vx = G.keys.r - G.keys.l, vy = G.keys.d - G.keys.u, run = !!G.keys.run, left = Infinity;
+  const s = G.stick, sm = Math.hypot(s.x, s.y);
+  if (s.on && sm > .2) { vx = s.x; vy = s.y; run = run || sm > .85; }   // джойстик до упора — бег
+  if (vx || vy) G.goal = null;
+  else if (G.goal) { const g = goalStep(dt); if (!g) return; [vx, vy, left] = g; run = G.goal.run; }
   if (!vx && !vy) return;
-  P.running = !!G.keys.run;
-  const L = Math.hypot(vx, vy), sp = P.running ? 128 : 74; vx = vx / L * sp * dt; vy = vy / L * sp * dt;
+  P.running = run;
+  const L = Math.hypot(vx, vy), sp = Math.min(P.running ? 128 : 74, left / Math.max(dt, 1e-3)); vx = vx / L * sp * dt; vy = vy / L * sp * dt;
   if (vx) { P.face = Math.sign(vx); if (G.freeAt(P.x + vx, P.y)) P.x += vx; }
   if (vy && G.freeAt(P.x, P.y + vy)) P.y += vy;
   P.moving = true; P.walk += dt * (P.running ? 1.7 : 1); P.step -= dt;
@@ -556,18 +560,76 @@ function scrollTarget() {
 G.target = key => {
   if (!G.R || G.R.sim || !G.room) return null;
   const X = G.P.x, Y = G.P.y - 4; let best = null, bd = 1e9;
-  for (const t of (G.room.targets ? G.room.targets(G.R) : []).concat(scrollTarget())) { if ((t.key || 'E') !== key) continue; const d = Math.hypot(t.x - X, t.y - Y); if (d < (t.r || 16) && d < bd) { bd = d; best = t; } }
+  for (const t of G.allTargets()) { if ((t.key || 'E') !== key) continue; const d = Math.hypot(t.x - X, t.y - Y); if (d < (t.r || 16) && d < bd) { bd = d; best = t; } }
   return best;
 };
+G.allTargets = () => (!G.R || G.R.sim || !G.room) ? [] : (G.room.targets ? G.room.targets(G.R) : []).concat(scrollTarget());
+
+/* ---------- нажатие на предмет: дойти до него и взять или поставить ---------- */
+// G.goal = { x, y — куда нажали (координаты комнаты), path — клетки пути, run, stuck }
+const TAPR = 16;
+const tapPick = (g, needReach) => {
+  const X = G.P.x, Y = G.P.y - 4; let best = null, bd = 1e9;
+  for (const t of G.allTargets()) {
+    if (t.noPrompt) continue;
+    if (needReach && Math.hypot(t.x - X, t.y - Y) >= (t.r || 16)) continue;
+    const d = Math.hypot(t.x - g.x, t.y - g.y) - ((t.key || 'E') === 'F' ? 4 : 0);   // поставить важнее, чем взять
+    if (d < TAPR && d < bd) { bd = d; best = t; }
+  }
+  return best;
+};
+const doTarget = t => {
+  const key = t.key || 'E';
+  t.act(); G.refresh(); G.P.hop = .18;
+  if (!t.noPrompt) G.burst(t.x, t.y, key === 'F' ? 10 : 8, key === 'F' ? ['#c9b48a', '#8a7a5c', '#e8dcc0'] : ['#fff3a0', '#f1c40f', '#ffffff'], key === 'F' ? 30 : 45, key === 'F' ? 60 : -20, key === 'F' ? 10 : 15);
+};
+// путь по клеткам (поиск в ширину) до свободной клетки, ближайшей к точке нажатия
+function findPath(wx, wy) {
+  const sx = Math.floor(G.P.x / T), sy = Math.floor((G.P.y - 2) / T), prev = new Map([[sx + ',' + sy, null]]), q = [[sx, sy]];
+  let best = [sx, sy], bd = Math.hypot(G.C(sx) - wx, sy * T + 10 - wy);
+  while (q.length) {
+    const [x, y] = q.shift();
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, ny = y + dy, k = nx + ',' + ny;
+      if (nx < 0 || ny < 0 || nx >= G.MW || ny >= G.MH || prev.has(k) || G.blocked(nx, ny)) continue;
+      prev.set(k, x + ',' + y); q.push([nx, ny]);
+      const d = Math.hypot(G.C(nx) - wx, ny * T + 10 - wy); if (d < bd) { bd = d; best = [nx, ny]; }
+    }
+  }
+  const path = []; for (let k = best[0] + ',' + best[1]; k; k = prev.get(k)) { const [x, y] = k.split(',').map(Number); path.unshift([G.C(x), y * T + 10]); }
+  path.shift();
+  // последний шаг — прямо в точку нажатия, если туда можно встать
+  if (G.freeAt(wx, wy + 4) && Math.hypot(G.C(best[0]) - wx, best[1] * T + 10 - wy - 4) < T) path.push([wx, wy + 4]);
+  return path;
+}
+G.tapAt = (clientX, clientY) => {
+  if (G.ui || !G.playing || !G.R || G.R.sim || G.fadeA > 0 || G.fx) return;
+  const r = cv.getBoundingClientRect(), x = (clientX - r.left) / r.width * G.CW - G.OX, y = (clientY - r.top) / r.height * G.CH - G.OY;
+  const g = { x, y };
+  const now = tapPick(g, true);
+  if (now) { G.goal = null; doTarget(now); return; }
+  g.path = findPath(x, y); g.run = g.path.length > 5; g.stuck = 0; g.px = G.P.x; g.py = G.P.y;
+  G.goal = g; G.au();
+};
+// шаг к цели: [dx, dy, сколько осталось до точки] или null, если пришли
+function goalStep(dt) {
+  const g = G.goal, P = G.P;
+  const t = tapPick(g, true);
+  if (t) { G.goal = null; doTarget(t); return null; }
+  while (g.path.length && Math.hypot(g.path[0][0] - P.x, g.path[0][1] - P.y) < 1.5) g.path.shift();
+  if (!g.path.length) { G.goal = null; if (tapPick(g, false)) G.toast('Отсюда не дотянуться. Подойди с другой стороны'); return null; }
+  if (Math.hypot(P.x - g.px, P.y - g.py) > .5) { g.px = P.x; g.py = P.y; g.stuck = 0; }
+  else if ((g.stuck += dt) > .35) { G.goal = null; return null; }
+  const [wx, wy] = g.path[0], dx = wx - P.x, dy = wy - P.y;
+  return [dx, dy, Math.hypot(dx, dy)];
+}
+
 G.act = key => {
   key = key || 'E';
   if (G.ui) { if (key === 'E') G.uiNext(); return; }
   if (!G.playing || !G.R || G.R.sim) return;
   const t = G.target(key);
-  if (t) {
-    t.act(); G.refresh(); G.P.hop = .18;
-    if (!t.noPrompt) G.burst(t.x, t.y, key === 'F' ? 10 : 8, key === 'F' ? ['#c9b48a', '#8a7a5c', '#e8dcc0'] : ['#fff3a0', '#f1c40f', '#ffffff'], key === 'F' ? 30 : 45, key === 'F' ? 60 : -20, key === 'F' ? 10 : 15);
-  }
+  if (t) { G.goal = null; doTarget(t); }
   else if (key === 'F' && G.target('E')) G.toast('F — положить. Взять — клавиша E');
   else if (key === 'E' && G.target('F')) G.toast('E — взять. Положить — клавиша F');
 };
@@ -684,10 +746,11 @@ let tt = 0;
 G.toast = (s, sec) => { const t = $('toast'); t.textContent = s; t.classList.add('on'); tt = sec || 3.2; };
 G.tickToast = dt => { if (tt > 0) { tt -= dt; if (tt <= 0) $('toast').classList.remove('on'); } };
 let lastHint = '', lastInv = '', lastTags = '';
+const padA = document.querySelector('.pad .a'), padP = document.querySelector('.pad .p');
 G.hud = () => {
   const on = G.playing && !G.ui, e = on ? G.target('E') : null, f = on ? G.target('F') : null;
   const h = [e && e.label && `E — ${e.label}`, f && f.label && `F — ${f.label}`].filter(Boolean).join(' · ');
-  if (h !== lastHint) { $('hint').textContent = h; lastHint = h; }
+  if (h !== lastHint) { $('hint').textContent = h; lastHint = h; padA.classList.toggle('on', !!e); padP.classList.toggle('on', !!f); }
   const inv = G.room && G.room.invText && G.S.phase === 'play' ? G.room.invText(G.R) : '';
   if (inv !== lastInv) { $('inv').textContent = inv; lastInv = inv; }
   // надписи поверх поля: room.tags(R) → [{ x, y, text, below }]
@@ -720,10 +783,14 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { const k = KM[e.code]; if (k) G.keys[k] = 0; if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') G.keys.run = 0; });
 // Ходьба не должна залипать: правый клик открывает меню браузера и «съедает» отпускание клавиши.
 const releaseKeys = () => { G.keys.u = G.keys.d = G.keys.l = G.keys.r = G.keys.run = 0; };
-addEventListener('blur', releaseKeys);
-addEventListener('contextmenu', e => { if (!(e.target.closest && e.target.closest('input,textarea'))) e.preventDefault(); releaseKeys(); });
+addEventListener('blur', () => { releaseKeys(); stickOff(); });
+// На телефоне долгое нажатие присылает contextmenu. Раньше это отпускало клавиши: движение вставало через секунду,
+// а бег выключался. Касания теперь клавиши не трогают.
+let touchAt = -1e9;
+addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') touchAt = performance.now(); }, true);
+addEventListener('contextmenu', e => { if (!(e.target.closest && e.target.closest('input,textarea'))) e.preventDefault(); if (performance.now() - touchAt > 2000 && !G.stick.on) releaseKeys(); });
 addEventListener('mousedown', e => { if (e.button !== 0) releaseKeys(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) releaseKeys(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { releaseKeys(); stickOff(); } });
 // если браузер не прислал keyup (меню, системные клавиши), клавиша отпускается, когда её больше не держат
 addEventListener('keydown', e => { if (e.repeat) return; if (e.code === 'MetaLeft' || e.code === 'MetaRight' || e.code === 'ContextMenu') releaseKeys(); });
 for (const b of document.querySelectorAll('.pad button')) {
@@ -732,9 +799,42 @@ for (const b of document.querySelectorAll('.pad button')) {
     e.preventDefault(); G.au();
     if (k === 'act') G.act('E'); else if (k === 'put') G.act('F');
     else if (k === 'sim') { if (!G.ui) G.runSim(); }
-    else if (k === 'dash') { G.keys.run = G.keys.run ? 0 : 1; b.classList.toggle('sel', !!G.keys.run); }
-    else G.keys[k] = 1;
   });
-  if (k.length === 1) for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => { G.keys[k] = 0; });
 }
+/* ---------- джойстик и нажатия на поле ---------- */
+// Левая часть экрана — джойстик: появляется под пальцем, до упора — бег. Короткое нажатие в любом месте поля —
+// дойти до предмета и взять его или поставить (мышью тоже работает).
+G.stick = { x: 0, y: 0, on: false };
+const stickEl = $('stick'), knob = stickEl.querySelector('.knob'), SR = 46, taps = new Map();
+let sid = null, sbx = 0, sby = 0;
+function stickOff() {
+  sid = null; G.stick.on = false; G.stick.x = G.stick.y = 0;
+  stickEl.classList.remove('act'); stickEl.style.left = stickEl.style.top = ''; knob.style.transform = '';
+}
+cv.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  G.au();
+  taps.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now(), moved: false });
+  if (e.pointerType !== 'mouse' && sid === null && e.clientX < innerWidth * .45 && !G.ui) {
+    sid = e.pointerId; cv.setPointerCapture(e.pointerId);
+    const r = 55; sbx = Math.min(Math.max(e.clientX, r + 6), innerWidth - r - 6); sby = Math.min(Math.max(e.clientY, r + 6), innerHeight - r - 6);
+    stickEl.style.left = sbx - r + 'px'; stickEl.style.top = sby - r + 'px'; stickEl.classList.add('act');
+    G.stick.on = true; G.stick.x = G.stick.y = 0;
+  }
+  e.preventDefault();
+});
+cv.addEventListener('pointermove', e => {
+  const tp = taps.get(e.pointerId); if (tp && Math.hypot(e.clientX - tp.x, e.clientY - tp.y) > 12) tp.moved = true;
+  if (e.pointerId !== sid) return;
+  let dx = e.clientX - sbx, dy = e.clientY - sby; const d = Math.hypot(dx, dy);
+  if (d > SR) { dx *= SR / d; dy *= SR / d; }
+  G.stick.x = dx / SR; G.stick.y = dy / SR;
+  knob.style.transform = `translate(${dx}px,${dy}px)`;
+});
+const pointerEnd = e => {
+  const tp = taps.get(e.pointerId); taps.delete(e.pointerId);
+  if (e.pointerId === sid) stickOff();
+  if (e.type === 'pointerup' && tp && !tp.moved && performance.now() - tp.t < 450) G.tapAt(e.clientX, e.clientY);
+};
+for (const ev of ['pointerup', 'pointercancel']) cv.addEventListener(ev, pointerEnd);
 }
