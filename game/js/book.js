@@ -26,10 +26,9 @@ G.book = {
       btn.classList.toggle('need', !!(room.run && !R.solved && !R.sim && room.openBook) && !G.book.isOpen());
     }
     let h = room.controls ? room.controls(R) : '';
-    if (room.guess && R.guess != null && !R.solved) h += `<div class="grp"><p class="note">Твоя догадка: «${room.guess.opts[R.guess]}». Проверь её в комнате.</p></div>`;
     if (room.run && !R.solved) {
       const busy = R.sim || R.cool > 0;
-      h += `<div class="grp"><div class="row"><button class="run" data-a="run" ${busy ? 'disabled' : ''}>Запуск · R</button><span class="note">${R.fails ? `Попыток было: ${R.fails}` : 'Попыток: пока ни одной'}</span></div></div>`;
+      h += `<div class="grp"><div class="row"><button class="run" data-a="run" ${busy ? 'disabled' : ''}>Запуск · R</button></div></div>`;
     }
     $('ctl').innerHTML = h;
   }
@@ -85,13 +84,24 @@ const ILL = {
   }
 };
 G.book.anim = () => {
-  const c = document.querySelector('canvas.ill'); if (!c || !ILL[c.dataset.law]) return;
+  const c = document.querySelector('canvas.ill'); if (!c || !ILL[c.dataset.law] || G.book.view !== 'pages') return;
   const W = c.clientWidth || 300, H = 120, r = devicePixelRatio || 1;
   if (c.width !== Math.round(W * r)) { c.width = Math.round(W * r); c.height = Math.round(H * r); }
   const f = c.getContext('2d'); f.setTransform(r, 0, 0, r, 0, 0); f.clearRect(0, 0, W, H);
   f.font = '8px "Press Start 2P",monospace'; f.textBaseline = 'alphabetic';
   ILL[c.dataset.law](f, W, H, G.RM ? 2 : G.time);
 };
+// Два раздела: «Задание» (цель и управление опытом) и «Страницы» (открытые законы)
+G.book.view = 'task';
+G.book.show = v => {
+  G.book.view = v;
+  $('vTask').hidden = v !== 'task'; $('vPages').hidden = v !== 'pages';
+  $('tTask').setAttribute('aria-selected', v === 'task'); $('tPages').setAttribute('aria-selected', v === 'pages');
+  if (v === 'pages') $('newp').hidden = true;
+};
+G.book.openTask = () => { G.book.show('task'); G.book.toggle(true); G.book.render(); };
+G.book.newPage = () => { if (G.book.view !== 'pages') $('newp').hidden = false; };
+document.querySelector('.btabs').addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (!b) return; G.au(); G.sfx.page(); G.book.show(b.dataset.view); G.book.render(); });
 G.book.isOpen = () => $('book').classList.contains('open');
 G.book.toggle = force => {
   const el = $('book'), open = force == null ? !el.classList.contains('open') : force;
@@ -103,7 +113,7 @@ G.book.toggle = force => {
 G.refresh = () => G.book.render();
 $('bookBtn').addEventListener('click', () => { G.au(); G.book.toggle(); });
 $('closeBook').addEventListener('click', () => G.book.toggle(false));
-$('goalBar').addEventListener('click', () => { G.au(); G.book.toggle(true); });
+$('goalBar').addEventListener('click', () => { G.au(); G.book.openTask(); });
 const mb = $('musicBtn');
 G.setMusicBtn = on => { mb.textContent = on ? '♪ Вкл' : '♪ Выкл'; mb.setAttribute('aria-pressed', on); };
 G.setMusicBtn(G.music.on);

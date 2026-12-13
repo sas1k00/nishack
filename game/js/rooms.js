@@ -389,8 +389,8 @@ const RG = {
   targets(R) {
     if (R.solved) return [];
     const L = itemTargets(R), p = { x: C(5), y: 7 * T + 6, r: 24 };
-    if (R.inv.crystal) L.push({ ...p, key: 'F', label: 'вставить кристалл гравитации', act() { R.inv.crystal = 0; R.crystal = true; G.sfx.chime(); G.burst(C(5), 7 * T, 16, ['#e0c8ff', '#9d6bff', '#7fe0ff'], 50, 0); G.toast('Кристалл на месте! Теперь g меняется в учебнике'); G.book.toggle(true); } });
-    if (R.crystal) L.push({ ...p, label: 'кристалл: открыть учебник', act() { G.book.toggle(true); } });
+    if (R.inv.crystal) L.push({ ...p, key: 'F', label: 'вставить кристалл гравитации', act() { R.inv.crystal = 0; R.crystal = true; G.sfx.chime(); G.burst(C(5), 7 * T, 16, ['#e0c8ff', '#9d6bff', '#7fe0ff'], 50, 0); G.toast('Кристалл на месте! Теперь g меняется в учебнике'); G.book.openTask(); } });
+    if (R.crystal) L.push({ ...p, label: 'кристалл: открыть учебник', act() { G.book.openTask(); } });
     return L;
   },
   tags: R => R.solved || R.sim ? [] : [{ x: 12 * T, y: 5 * T, text: 'вид сбоку · пропасть 6 м · шипы на высоте 2 м', below: true }, { x: 8 * T + 8, y: 9 * T + 14, text: 'край: прыжок R', below: true }],
@@ -727,7 +727,7 @@ const R6 = {
     if (R.solved) return [];
     const L = itemTargets(R);
     if (R.inv.fuel > 0 && R.fuel < 3) L.push({ x: C(10), y: 10 * T, r: 26, key: 'F', label: 'заправить ракету', act() { R.fuel++; R.inv.fuel--; G.sfx.place(); G.toast(R.fuel < 3 ? `Топливо: ${R.fuel} из 3` : 'Ракета заправлена! Задай скорость в учебнике'); } });
-    L.push({ x: C(13), y: 9 * T + 6, r: 24, label: 'пульт полёта: открыть учебник', act() { G.book.toggle(true); } });
+    L.push({ x: C(13), y: 9 * T + 6, r: 24, label: 'пульт полёта: открыть учебник', act() { G.book.openTask(); } });
     return L;
   },
   tags: R => {
