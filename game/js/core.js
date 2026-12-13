@@ -142,7 +142,7 @@ function makeRift() {
   if (G.room.stable) return;
   const ri = (G.S && G.S.room) || 0, h = (a, b) => G.hash(a + ri * 101, b + ri * 37);
   const floorAt = (x, y) => { const tx = Math.floor(x / T), ty = Math.floor(y / T); return tx > 0 && ty > 0 && tx < MW - 1 && ty < MH - 1 && G.room.map[ty][tx] === '.' && !G.propSolid.has(tx + ',' + ty) && !(G.room.solidAt && G.R && G.room.solidAt(G.R, tx, ty)) && !(G.room.solidAt && G.R && G.room.solidAt(G.R, tx, ty - 1)) && !G.propSolid.has(tx + "," + (ty - 1)); };
-  const cracks = [], stones = [];
+  const cracks = [], stones = [], noStones = G.room.side;   // вид сбоку: висящие камни на «полу» выглядели бы странно
   for (let k = 0, tries = 0; k < 7 && tries < 80; tries++) {
     const x0 = T + h(tries, 1) * (VW - 2 * T), y0 = 2 * T + h(2, tries) * (VH - 3 * T);
     if (!floorAt(x0, y0)) continue;
@@ -151,7 +151,7 @@ function makeRift() {
     if (pts.length < 3) continue;
     const m = pts[pts.length >> 1]; cracks.push({ pts, mx: m[0], my: m[1], ph: h(k, 7) * 6 }); k++;
   }
-  for (let k = 0, tries = 0; k < 5 && tries < 60; tries++) {
+  for (let k = 0, tries = 0; k < 5 && tries < 60 && !noStones; tries++) {
     const x = T + h(tries, 11) * (VW - 2 * T), y = 2 * T + h(13, tries) * (VH - 3 * T);
     if (!floorAt(x, y) || Math.abs(x - G.P.x) + Math.abs(y - G.P.y) < 40) continue;
     stones.push({ x: Math.round(x), y: Math.round(y), s: 3 + (h(k, 5) * 3 | 0), ph: h(5, k) * 6 }); k++;
@@ -507,6 +507,7 @@ G.P = { x: 0, y: 0, z: 0, sc: 1, face: 1, walk: 0, step: 0, moving: false, runni
 G.dust = [];
 G.updatePlayer = dt => {
   const P = G.P; P.moving = false; if (P.hop > 0) P.hop = Math.max(0, P.hop - dt);
+  if (G.room && G.room.move) { G.room.move(G.R, dt); return; }   // комната со своей физикой (вид сбоку)
   if (G.ui || !G.playing || G.fadeA > 0 || (G.R && G.R.sim && G.room.lockMove)) return;
   let vx = G.keys.r - G.keys.l, vy = G.keys.d - G.keys.u, run = !!G.keys.run, left = Infinity;
   const s = G.stick, sm = Math.hypot(s.x, s.y);
@@ -530,7 +531,7 @@ G.drawDust = dt => {
 G.drawPlayer = () => {
   const P = G.P, x = Math.round(P.x), fr = P.moving ? Math.floor(P.walk * 8) % 2 : 0;
   const hop = P.hop > 0 ? Math.round(Math.sin(P.hop / .18 * Math.PI) * 3) : 0, z = Math.round(P.z || 0), y = Math.round(P.y) - hop - z, sc = P.sc == null ? 1 : P.sc;
-  if (sc >= 1) G.drawShadow(x, Math.round(P.y) + 1, hop || z > 2 ? Math.max(4, 8 - z / 6) : 10);
+  if (sc >= 1 && !G.room.side) G.drawShadow(x, Math.round(P.y) + 1, hop || z > 2 ? Math.max(4, 8 - z / 6) : 10);
   cx.save(); if (sc < 1) { cx.globalAlpha = Math.max(0, sc); cx.translate(x, y); cx.scale(sc, sc); cx.translate(-x, -y); }
   if (P.face < 0) { cx.translate(x * 2, 0); cx.scale(-1, 1); }
   cx.drawImage(G.HERO[fr], x - 6, y - 13); cx.restore();
@@ -770,8 +771,9 @@ function quickHud() {
   qEl.querySelector('.qv').textContent = q.v;
 }
 let lastHint = '', lastInv = '', lastTags = '';
-const padA = document.querySelector('.pad .a'), padP = document.querySelector('.pad .p');
+const padA = document.querySelector('.pad .a'), padP = document.querySelector('.pad .p'), padF = document.querySelector('.pad .f');
 G.hud = () => {
+  const fl = G.room && G.room.side ? 'Прыжок' : 'Запуск'; if (padF && padF.textContent !== fl) padF.textContent = fl;
   const on = G.playing && !G.ui, e = on ? G.target('E') : null, f = on ? G.target('F') : null;
   const h = [e && e.label && `E — ${e.label}`, f && f.label && `F — ${f.label}`].filter(Boolean).join(' · ');
   if (h !== lastHint) { $('hint').textContent = h; lastHint = h; padA.classList.toggle('on', !!e); padP.classList.toggle('on', !!f); }
@@ -797,6 +799,7 @@ addEventListener('keydown', e => {
   if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return;
   const k = KM[e.code];
   if (k) { G.keys[k] = 1; e.preventDefault(); G.au(); }
+  if (e.code === 'Space' && G.room && G.room.side && G.playing && !G.ui) { G.keys.u = 1; e.preventDefault(); G.au(); return; }   // вид сбоку: пробел — прыжок
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') G.keys.run = 1;
   if (e.code === 'KeyM' && !e.repeat) { G.au(); G.setMusicBtn(G.music.toggle()); }
   if (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); G.au(); if (!e.repeat) G.act('E'); }
@@ -807,7 +810,7 @@ addEventListener('keydown', e => {
   if ((e.code === 'KeyZ' || e.code === 'KeyX') && !G.ui && !e.ctrlKey && !e.metaKey) { G.au(); G.quickStep((e.code === 'KeyX' ? 1 : -1) * (G.keys.run ? 5 : 1)); }
   if (e.code === 'KeyC' && !e.repeat && !G.ui && !e.ctrlKey && !e.metaKey) G.quickNext();
 });
-addEventListener('keyup', e => { const k = KM[e.code]; if (k) G.keys[k] = 0; if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') G.keys.run = 0; });
+addEventListener('keyup', e => { const k = KM[e.code]; if (k) G.keys[k] = 0; if (e.code === 'Space') G.keys.u = 0; if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') G.keys.run = 0; });
 // Ходьба не должна залипать: правый клик открывает меню браузера и «съедает» отпускание клавиши.
 const releaseKeys = () => { G.keys.u = G.keys.d = G.keys.l = G.keys.r = G.keys.run = 0; };
 addEventListener('blur', () => { releaseKeys(); stickOff(); });
@@ -825,7 +828,7 @@ for (const b of document.querySelectorAll('.pad button')) {
   b.addEventListener('pointerdown', e => {
     e.preventDefault(); G.au();
     if (k === 'act') G.act('E'); else if (k === 'put') G.act('F');
-    else if (k === 'sim') { if (!G.ui) G.runSim(); }
+    else if (k === 'sim') { if (G.room && G.room.side) G.jumpReq = true; else if (!G.ui) G.runSim(); }
   });
 }
 /* ---------- джойстик и нажатия на поле ---------- */

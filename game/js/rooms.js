@@ -346,128 +346,192 @@ const R2 = {
 };
 
 /* =========================================================
-   Комната 2. Гравитация: прыжок через пропасть
+   Комната 2. Гравитация: вид сбоку, g меняется прямо в прыжке
    ========================================================= */
-// Прыжок под 45° со скоростью 6 м/с: дальность L = v²/g, высота h = L/4. Пропасть 6 м, шипы на своде на высоте 2 м.
-// Подходит g от 4,5 до 6 м/с². На стене — схема «вид сбоку»: 1 м = 1 клетка, по горизонтали совпадает с комнатой.
-const GV = 6, GW = 6, GH = 2, GX = 9 * T, GY = 4 * T + 8, GS = T, GTS = 1.15;
-const jumpL = g => GV * GV / g, jumpH = g => GV * GV / (4 * g);
-const gOut = g => jumpL(g) < GW - .02 ? 0 : jumpH(g) >= GH ? 2 : 1;
-const GPRE = [['Юпитер', 24.8], ['Земля', 9.8], ['Марс', 3.7], ['Луна', 1.6]];
-const gRow = (n, set) => { const a = [...'#' + '.'.repeat(22) + '#']; for (const [i, c] of set) a[i] = c; return a.join(''); };
-const GTOP = gRow(0, [[1, '#'], [2, '#'], [3, '#'], [4, 'B'], [5, 'T'], [6, '#'], [7, '#'], [8, '#'], [9, '#'], [10, '#'], [11, '#'], [12, 'T'], [13, '#'], [14, '#'], [15, '#'], [16, '#'], [17, 'B'], [18, '#'], [19, 'D'], [20, 'D'], [21, '#'], [22, 'T']]);
-const GSC = '#.' + 'W'.repeat(16) + '.....#';
-const GPIT = [9, 10, 11, 12, 13, 14].map(i => [i, 'p']);
-const GMAP = [GTOP, GSC, GSC, GSC, GSC, gRow(5, [...GPIT, [2, 'o'], [20, 'o']]), gRow(6, GPIT), gRow(7, [...GPIT, [5, 'm']]), gRow(8, GPIT), gRow(9, GPIT), gRow(10, [...GPIT, [2, 'o'], [20, 'o']]), gRow(11, GPIT), gRow(12, GPIT), BOT];
-const gHero = (x, y, c) => { box(x - 1, y - 6, 3, 3, '#f0c09a'); box(x - 2, y - 3, 5, 3, c || '#c0392b'); box(x - 2, y, 2, 1, '#140f1f'); box(x + 1, y, 2, 1, '#140f1f'); };
+// Комната нарисована сбоку: 1 клетка = 1 метр, y растёт вниз. Герой сам ходит и прыгает (W / ↑ / пробел).
+// Кристалл гравитации меняет g на лету: Z — слабее, X — сильнее. Ускорение интегрируется по шагам времени,
+// поэтому смена g в полёте меняет траекторию только с этого момента, скорость сохраняется.
+// Испытания: 1) пропасть — нужна слабая g; 2) пропасть под шипами — прыгнуть при земной g и ослабить её в полёте;
+// 3) подъём на 6 м — самый высокий прыжок; 4) падающая плита — при слабой g она падает дольше.
+const GPL = [['Луна', 1.6], ['Марс', 3.7], ['Земля', 9.8], ['Юпитер', 24.8]];
+const GCOL = ['#7fe0ff', '#ff9a5b', '#5fe08a', '#ffd25b'];
+const SV = { walk: 3.5, jump: 5, hw: .3, hh: .8 };      // м/с, м/с, полуширина и рост героя в метрах
+const GSOL = [[0, 0, 1, 14], [23, 0, 24, 14], [0, 0, 24, 1], [1, 12, 5, 14], [10.5, 12, 15.5, 14], [20.2, 12, 23, 14], [1, 6, 20.2, 7], [14.5, 7, 20.2, 9.2], [13.6, 1, 14.2, 4.6]];   // последнее — колонна: через плиту не перелететь
+const GSPK = [14.5, 9.2, 20.2, 9.6];                   // острия шипов под сводом
+const GSLAB = { x0: 9.3, x1: 10.5, top: 2, trig: 12.2 };   // падает 3 м: Земля 0,7 с, Марс 1,1 с, Луна 1,7 с; добежать — 0,9 с // плита-ловушка на верхнем ярусе
+const GCP = [{ x: 2.6, y: 12 }, { x: 12.2, y: 12 }, { x: 21.8, y: 12 }, { x: 19.4, y: 6 }];
+const GDOOR = { x0: 1, x1: 2.4, y0: 3.3, y1: 6 };
+const GMAP = ['#'.repeat(24), ...Array.from({ length: 12 }, () => '#' + '.'.repeat(22) + '#'), '#'.repeat(24)];
+const gNow = R => GPL[R.gi][1];
+const gName = R => GPL[R.gi][0];
+const overlap = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+const heroBox = h => [h.x - SV.hw, h.y - SV.hh, h.x + SV.hw, h.y];
+const slabBox = R => [GSLAB.x0, R.slab.y, GSLAB.x1, R.slab.y + 1];
+function gSolids(R) { const s = GSOL.slice(); if (R.slab.st === 'down' || R.slab.st === 'rise') s.push(slabBox(R)); return s; }
+function gSay(R, key, text) { if (R.said[key]) return; R.said[key] = 1; G.toast(SP + ': ' + text, 7); }
+function gDie(R, why) {
+  const h = R.h; R.deaths++; R.allFails = (R.allFails || 0) + 1; R.stDeaths[R.stage] = (R.stDeaths[R.stage] || 0) + 1;
+  G.burst(h.x * T, (h.y - .4) * T, 14, why === 'spikes' ? ['#ffffff', '#c7ccd8', '#ff6b5b'] : ['#e0c8ff', '#b07cff'], 50, 0);
+  G.sfx.fail(); G.shake(2, .25);
+  if (h.trail.length > 2) R.lastTrail = h.trail;
+  const n = R.stDeaths[R.stage], tips = {
+    pit1: [R.crystal ? 'Пропасть 5,5 м. С земной тяжестью ты прыгаешь на 4. Я посчитал. Не благодари.' : 'Без кристалла тут не перепрыгнуть. Он лежит у тебя под ногами… почти.', 'Слабее тяжесть — дольше полёт, а значит дальше прыжок. Z уменьшает g.', 'Попробуй Марс или Луну и прыгай с самого края.'],
+    spikes: ['Интересный подход. Шипы не согласны.', 'При слабой g прыжок выше. Прыгни при земной g, а наверху ослабь её.', 'Земля при толчке → на вершине прыжка жми Z. Скорость вперёд сохранится.'],
+    pit2: ['С земной g прыжок короткий. Ослабь g в полёте, когда начнёшь падать.', 'На вершине прыжка жми Z: падать станешь медленнее и улетишь дальше.', 'Толчок при Земле, на вершине — Марс или Луна.'],
+    slab: ['Плита падает с ускорением g. Чем слабее тяжесть, тем дольше она летит.', 'Включи Марс или Луну и сразу беги влево.', 'При Луне плита падает почти 2 секунды. Успеешь.']
+  }[why === 'pit' ? (R.stage <= 1 ? 'pit1' : 'pit2') : why];
+  if (tips) G.toast(SP + ': ' + tips[Math.min(n, tips.length) - 1], 7);
+  const cp = GCP[R.cp]; Object.assign(h, { x: cp.x, y: cp.y, vx: 0, vy: 0, on: true, trail: [], air: 0 });
+  if (R.slab.st !== 'up') R.slab = { y: GSLAB.top, vy: 0, st: 'up', t: 0 };
+  R.flash = .35;
+}
+function gStep(R, dt) {
+  const h = R.h, g = gNow(R), k = G.keys, s = G.stick;
+  let ix = k.r - k.l; if (s.on && Math.abs(s.x) > .2) ix = Math.sign(s.x);
+  const want = (k.u || (s.on && s.y < -.55) || G.jumpReq) ? 1 : 0;
+  if (want && !R.jumpHeld && h.on) { h.vy = -SV.jump; h.on = false; h.trail = [[h.x, h.y, R.gi]]; h.t0 = { g, x: h.x }; G.sfx.jump(); }
+  R.jumpHeld = want; G.jumpReq = false;
+  const acc = h.on ? 30 : 9, tv = ix * SV.walk;
+  h.vx += Math.max(-acc * dt, Math.min(acc * dt, tv - h.vx));
+  h.vy += g * dt;
+  const sol = gSolids(R);
+  h.x += h.vx * dt;
+  for (const b of sol) if (overlap(heroBox(h), b)) { h.x = h.vx > 0 ? b[0] - SV.hw - 1e-4 : b[2] + SV.hw + 1e-4; h.vx = 0; }
+  const wasOn = h.on; h.on = false; h.y += h.vy * dt;
+  for (const b of sol) if (overlap(heroBox(h), b)) {
+    if (h.vy > 0) { h.y = b[1] - 1e-4; if (!wasOn && h.vy > 2) { G.sfx.place(); G.burst(h.x * T, h.y * T, 5, ['#c9b48a', '#8a7a5c'], 25, 40, 8); } h.vy = 0; h.on = true; }
+    else if (h.vy < 0) { h.y = b[3] + SV.hh + 1e-4; h.vy = 0; G.sfx.step(); }
+  }
+  if (!h.on) { h.air += dt; if (h.trail.length < 900 && (h.trail.length === 0 || Math.hypot(h.trail[h.trail.length - 1][0] - h.x, h.trail[h.trail.length - 1][1] - h.y) > .18)) h.trail.push([h.x, h.y, R.gi]); }
+  else if (!wasOn) {
+    if (h.trail.length > 2) R.lastTrail = h.trail.concat([[h.x, h.y, R.gi]]); h.trail = []; h.air = 0;
+    if (R.stage === 3 && Math.abs(h.y - 12) < .05 && h.x > 20.2) { R.climb = (R.climb || 0) + 1; if (R.climb === 2) gSay(R, 'cl2', 'Высоко? Высота прыжка h = v² / 2g. Чем меньше g, тем выше.'); if (R.climb === 4) gSay(R, 'cl4', 'Луна — самая слабая тяжесть. Z до упора и прыгай, а в полёте рули влево.'); }
+  }
+  return { ix };
+}
+function gUpdateSlab(R, dt) {
+  const sl = R.slab, h = R.h, g = gNow(R);
+  // наступил на трещину — плита срывается (и снова срывается, если стоять под ней, пока она поднимается)
+  if ((sl.st === 'up' || sl.st === 'rise') && R.stage >= 4 && h.on && Math.abs(h.y - 6) < .05 && h.x < GSLAB.trig && h.x > GSLAB.x0 - SV.hw) { sl.st = 'fall'; sl.vy = 0; G.sfx.creak(); G.shake(1, .2); G.burst((GSLAB.x0 + .75) * T, 2 * T, 8, ['#857a9a', '#5d5470'], 20, 60, 10); }
+  if (sl.st === 'fall') {
+    sl.vy += g * dt; sl.y += sl.vy * dt;
+    if (overlap(heroBox(h), slabBox(R))) return gDie(R, 'slab');
+    if (sl.y + 1 >= 6) { sl.y = 5; sl.st = 'down'; sl.t = 0; G.sfx.crash(); G.shake(2, .25); G.burst((GSLAB.x0 + .75) * T, 6 * T, 14, ['#857a9a', '#c9b48a'], 50, 60, 12); }
+  } else if (sl.st === 'down') { sl.t += dt; if (sl.t > 1.1) sl.st = 'rise'; }
+  else if (sl.st === 'rise') { sl.y -= 1.6 * dt; if (sl.y <= GSLAB.top) { sl.y = GSLAB.top; sl.st = 'up'; } }
+}
+function gPebbles(R, dt) {
+  const g = gNow(R);
+  R.pebT -= dt;
+  if (R.pebT <= 0) {
+    R.pebT = .22; const x = 1.5 + Math.random() * 21, shaft = x > 20.2, up = !shaft && Math.random() < .45;
+    const floor = up ? 6 : x < 5 || (x > 10.5 && x < 15.5) || shaft ? 12 : 14.5, y = up || shaft ? 1.05 : x > 14.5 ? 9.6 : 7.05;
+    R.peb.push({ x, y, vy: 0, floor });
+  }
+  for (const p of R.peb) { p.vy += g * dt; p.y += p.vy * dt; if (p.y >= p.floor) { p.dead = 1; if (p.floor < 14 && Math.random() < .4) G.burst(p.x * T, p.floor * T, 2, ['#8a7a9c'], 10, 20, 4); } }
+  R.peb = R.peb.filter(p => !p.dead);
+}
 function gravDraw(R) {
-  const x0 = 2 * T, x1 = 18 * T, y0 = T, y1 = 5 * T, cy = GY - GH * GS;
-  box(x0 - 3, y0 - 1, x1 - x0 + 6, y1 - y0 + 3, '#07040d'); box(x0 - 2, y0, x1 - x0 + 4, y1 - y0 + 1, '#5a3d8a');
-  cx.save(); cx.beginPath(); cx.rect(x0, y0 + 1, x1 - x0, y1 - y0 - 1); cx.clip();
-  box(x0, y0 + 1, x1 - x0, y1 - y0, '#0b0716');
-  for (let x = x0 + T; x < x1; x += T) box(x, y0 + 1, 1, y1 - y0, '#160e28');
-  // скалы по краям пропасти
-  box(x0, GY, GX - x0, y1 - GY, '#4b3f60'); box(x0, GY, GX - x0, 1, '#8a7aa8');
-  box(15 * T, GY, x1 - 15 * T, y1 - GY, '#4b3f60'); box(15 * T, GY, x1 - 15 * T, 1, '#8a7aa8');
-  // свод с шипами: острия ровно на высоте 2 м
-  box(x0, y0 + 1, x1 - x0, cy - 5 - y0 - 1, '#2b2140'); box(x0, cy - 6, x1 - x0, 1, '#3b2e56');
-  for (let x = x0 + 1; x < x1 - 4; x += 6) { box(x, cy - 5, 5, 1, '#9aa3b8'); box(x + 1, cy - 4, 3, 2, '#c7ccd8'); box(x + 2, cy - 2, 1, 2, '#ffffff'); }
-  // пылинки падают с ускорением g: при большом g быстро, при малом — медленно плывут
-  if (R.crystal) { const g = R.g; for (let k = 0; k < 14; k++) { const ph = G.hash(k, 7), t = (G.time * Math.sqrt(g) * .35 + ph * 3) % 1.6, px = x0 + 8 + ((G.hash(7, k) * (x1 - x0 - 16)) | 0), py = y0 + 3 + .5 * g * t * t * 4; if (py < y1) box(px, py | 0, 1, 1 + (g > 12 ? 1 : 0), 'rgba(224,200,255,.75)'); } }
-  // парящие камни над пропастью
-  for (let k = 0; k < 4; k++) { const fx = GX + 10 + k * 22, fy = GY + 4 - Math.round(Math.sin(G.time * 1.3 + k) * 2) - (k % 2) * 6; box(fx, fy, 5, 4, '#5d5470'); box(fx, fy, 5, 1, '#857a9a'); }
-  // след прыжка и человечек
-  const j = R.j || R.lastJ;
-  if (j) { cx.fillStyle = j.out === 1 ? '#5fe08a' : '#f1c40f'; j.trail.forEach(([x, h], i) => { if (i % 2 === 0) cx.fillRect(Math.round(GX + x * GS), Math.round(GY - h * GS), 1, 1); }); }
-  if (R.j) gHero(Math.round(GX + R.j.x * GS), Math.round(GY - R.j.h * GS)); else if (!R.solved) gHero(GX - 4, GY); else gHero(R.landX || 16 * T, GY);
-  if (R.j && R.j.spark > 0) for (let k = 0; k < 8; k++) { const a = Math.random() * 6.28, r = Math.random() * 6; box(Math.round(GX + R.j.x * GS + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r), 1, 1, k % 2 ? '#fff3a0' : '#ffb347'); }
-  cx.restore();
-  // место прыжка у края
-  const mx = 8 * T, my = 9 * T;
-  if (!R.solved) for (let k = 0; k < 3; k++) { const a = G.RM ? 1 : (Math.sin(G.time * 5 - k) + 1) / 2; cx.globalAlpha = .4 + .6 * a; box(mx + 3 + k * 4, my + 5, 2, 6, '#f1c40f'); cx.globalAlpha = 1; }
-  // кристалл в постаменте
-  if (R.crystal) { const b = G.RM ? 0 : Math.round(Math.sin(G.time * 3) * 1.5); G.drawItem('crystal', C(5), 7 * T + 2 + b); }
-  // камень из сценки
-  if (R.demo) { const d = R.demo, s = Math.max(0, d.sc); if (s > 0) { cx.save(); cx.globalAlpha = s; box(Math.round(d.x) - 3, 9 * T + 6 - Math.round(d.z), 6, 5, '#140f1f'); box(Math.round(d.x) - 2, 9 * T + 7 - Math.round(d.z), 4, 3, '#857a9a'); cx.restore(); } }
+  // стена подземелья сбоку: кирпичи, колонны, факелы
+  box(0, 0, 24 * T, 14 * T, '#120b1f');
+  for (let y = 1; y < 14; y++) for (let x = 0; x < 24; x++) { const o = (y % 2) * 8; box(x * T + o, y * T, T - 1, T - 1, (G.hash(x, y) > .5 ? '#1b1230' : '#18102b')); }
+  for (const px of [4, 12.5, 18]) { box(px * T - 6, T, 12, 13 * T, 'rgba(10,6,18,.55)'); }
+  // пропасти: фиолетовая мгла внизу
+  for (const [a, b] of [[5, 10.5], [15.5, 20.2]]) { const gr = cx.createLinearGradient(0, 12 * T, 0, 14 * T); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(108,58,168,.55)'); cx.fillStyle = gr; cx.fillRect(a * T, 11 * T, (b - a) * T, 3 * T); }
+  // каменные площадки
+  const stone = (x0, y0, x1, y1) => { box(x0 * T, y0 * T, (x1 - x0) * T, (y1 - y0) * T, '#3b3150'); box(x0 * T, y0 * T, (x1 - x0) * T, 2, '#8a7aa8'); for (let x = Math.ceil(x0); x < x1; x++) box(x * T, y0 * T + 2, 1, (y1 - y0) * T - 2, '#2b2140'); box(x0 * T, y1 * T - 1, (x1 - x0) * T, 1, '#1d1530'); };
+  for (const b of GSOL.slice(3, 7)) stone(...b);
+  { const [a, , c, d] = GSOL[8]; box(a * T, T, (c - a) * T, (d - 1) * T, '#3b3150'); box(a * T, T, 1, (d - 1) * T, '#8a7aa8'); box(a * T - 1, d * T - 2, (c - a) * T + 2, 2, '#2b2140'); }
+  // нижний ярус шипов
+  const [sx0, sy0, sx1] = GSPK; box(sx0 * T, 7 * T, (sx1 - sx0) * T, (sy0 - 7) * T, '#2b2140'); box(sx0 * T, sy0 * T - 1, (sx1 - sx0) * T, 1, '#4b3f60');
+  for (let x = sx0 * T + 1; x < sx1 * T - 4; x += 6) { box(x, sy0 * T, 5, 2, '#9aa3b8'); box(x + 1, sy0 * T + 2, 3, 2, '#c7ccd8'); box(x + 2, sy0 * T + 4, 1, 2, '#ffffff'); }
+  // ворота-выход в левой стене верхнего яруса
+  const d = GDOOR, op = R.solved; box(d.x0 * T - 2, d.y0 * T - 3, (d.x1 - d.x0) * T + 4, (d.y1 - d.y0) * T + 3, '#140f1f');
+  box(d.x0 * T, d.y0 * T, (d.x1 - d.x0) * T, (d.y1 - d.y0) * T, op ? '#3a1d5c' : '#4a2f22');
+  if (!op) for (let x = d.x0 * T + 3; x < d.x1 * T; x += 5) box(x, d.y0 * T, 1, (d.y1 - d.y0) * T, '#33201a');
+  else { cx.globalAlpha = .5 + .3 * Math.sin(G.time * 4); box(d.x0 * T + 2, d.y0 * T + 2, (d.x1 - d.x0) * T - 4, (d.y1 - d.y0) * T - 2, '#b07cff'); cx.globalAlpha = 1; }
+  box(d.x0 * T - 2, d.y0 * T - 3, (d.x1 - d.x0) * T + 4, 2, op ? '#f1c40f' : '#a8850a');
+  // плита-ловушка на цепях и треснувшая плитка-спуск
+  const sl = R.slab, cxp = (GSLAB.x0 + GSLAB.x1) / 2 * T;
+  for (const ox of [-6, 6]) for (let y = T; y < sl.y * T; y += 3) box(cxp + ox, y, 1, 2, '#6b7080');
+  box(GSLAB.x0 * T, sl.y * T, (GSLAB.x1 - GSLAB.x0) * T, T, '#140f1f'); box(GSLAB.x0 * T + 1, sl.y * T + 1, (GSLAB.x1 - GSLAB.x0) * T - 2, T - 2, '#5d5470'); box(GSLAB.x0 * T + 1, sl.y * T + 1, (GSLAB.x1 - GSLAB.x0) * T - 2, 1, '#857a9a');
+  if (sl.st === 'up' && R.stage >= 4) { box(GSLAB.x0 * T + 2, 6 * T - 1, (GSLAB.x1 - GSLAB.x0) * T - 4, 1, 'rgba(0,0,0,.45)'); const a = .4 + .4 * Math.sin(G.time * 6); cx.globalAlpha = a; box(GSLAB.trig * T - 6, 6 * T - 1, 12, 1, '#ff6b5b'); cx.globalAlpha = 1; }
+  // факелы
+  for (const [x, y] of [[3, 9.6], [13, 9.4 - 6.4], [22, 3.5], [8, 3.4]]) { const f = Math.sin(G.time * 13 + x) > .3 ? 1 : 0; box(x * T + 7, y * T + 4, 2, 5, '#4a2f22'); box(x * T + 6, y * T - f, 4, 5, '#ff6b2b'); box(x * T + 7, y * T - 1 - f, 2, 4, '#ffb347'); }
+  // камешки сыплются с ускорением g
+  for (const p of R.peb) box(Math.round(p.x * T), Math.round(p.y * T), 1, Math.min(4, 1 + Math.round(p.vy / 4)), 'rgba(200,180,230,.7)');
+  // след прошлого прыжка: цвет — какая была g в этот момент
+  const tr = R.h.trail.length > 2 ? R.h.trail : R.lastTrail;
+  if (tr) tr.forEach(([x, y, gi], i) => { if (i % 2 === 0) { cx.fillStyle = GCOL[gi]; cx.fillRect(Math.round(x * T), Math.round((y - .4) * T), 1, 1); } });
+  // кольцо при смене g
+  if (R.flash > 0) { cx.strokeStyle = GCOL[R.gi]; cx.globalAlpha = R.flash / .35; cx.beginPath(); cx.arc(R.h.x * T, (R.h.y - .4) * T, 4 + (1 - R.flash / .35) * 14, 0, 6.28); cx.stroke(); cx.globalAlpha = 1; }
 }
 const RG = {
-  law: 'gravity', title: 'Комната 2. Бездна', formula: 'L = v² / g', lockMove: true,
-  guess: { q: 'На Луне сила тяжести в 6 раз слабее, чем на Земле. Каким будет там твой прыжок?', opts: ['короче', 'таким же', 'дальше и выше'], r: 2, why: 'Тяжесть тянет вниз слабее, и прыжок длится дольше: ты улетаешь дальше и выше. Дальность прыжка L = v² / g.' },
-  props: [['crack', 3, 6], ['crack', 18, 11], ['barrel', 1, 12], ['crate', 1, 11], ['books', 7, 12], ['web', 1, 5], ['crate', 22, 12], ['barrel', 22, 11], ['candle', 21, 6], ['chest', 16, 12]],
-  scroll: [3, 9, 'Астронавты на Луне не ходили, а прыгали, как кенгуру: сила тяжести там в 6 раз меньше земной. А на Юпитере ты бы весил в 2,5 раза больше, чем дома.'],
+  law: 'gravity', title: 'Комната 2. Бездна', formula: 'L = v² / g', side: true,
+  guess: { q: 'На Луне сила тяжести в 6 раз слабее, чем на Земле. Каким будет там твой прыжок?', opts: ['короче', 'таким же', 'дальше и выше'], r: 2, why: 'Тяжесть тянет вниз слабее, и прыжок длится дольше: ты улетаешь дальше и выше.' },
+  scroll: [12, 11, 'Астронавты на Луне не ходили, а прыгали, как кенгуру: сила тяжести там в 6 раз меньше земной. А на Юпитере ты бы весил в 2,5 раза больше, чем дома.'],
   map: GMAP,
-  start: [3, 11],
-  intro: [[SP, 'Пропасть 6 метров. Найди кристалл гравитации и вставь его в постамент.']],
-  init: () => ({ items: [item('crystal', 2, 6)], inv: { crystal: 0 }, crystal: false, g: 9.8, j: null, lastJ: null, last: null, lastOut: null }),
+  start: [2, 11],
+  intro: [[SP, 'Бездна. Пропасти, шипы и выход наверху. Подбери кристалл гравитации и меняй g клавишами Z и X.']],
+  init: () => ({ items: [item('crystal', 3, 11)], inv: { crystal: 0 }, crystal: false, gi: 2, h: { x: 2.6, y: 12, vx: 0, vy: 0, on: true, trail: [], air: 0 }, stage: 1, cp: 0, deaths: 0, stDeaths: {}, said: {}, slab: { y: GSLAB.top, vy: 0, st: 'up', t: 0 }, peb: [], pebT: 0, flash: 0, lastTrail: null, used: {} }),
   scene: () => [
-    { d: .8, focus: [12 * T, 8 * T, 90] },
-    { d: 1.5, act: R => { R.demo = { x: 6 * T, z: 0, sc: 1, vz: 0 }; G.sfx.roll(); }, upd: (R, k, dt) => { const d = R.demo; if (!d) return; if (!dt) { R.demo = null; return; } if (d.x < 9 * T + 2) d.x += 50 * dt; else { d.vz += 160 * dt; d.z -= d.vz * dt; d.sc -= dt * 1.2; if (!d.fell) { d.fell = 1; G.sfx.crash(); G.shake(1, .2); } } if (k >= 1) R.demo = null; }, focus: [10 * T, 9 * T, 80] },
-    { say: 'Пропасть — 6 метров. Ты прыгаешь на 3,7. Я посчитал. Не благодари.', focus: [12 * T, 3 * T, 130] },
-    { say: 'На стене схема — вид сбоку: пропасть и свод с шипами. Где-то здесь лежит кристалл гравитации. Вставь его в постамент (F) — и сможешь менять g во мне. Прыжок с края — R.', focus: [C(2), 6 * T + 6, 50] }
+    { d: .7, focus: [8 * T, 11 * T, 70] },
+    { say: 'Бездна. Тут всё видно сбоку. Пропасть, за ней пропасть под шипами, а выход — наверху слева.', focus: [13 * T, 10 * T, 150] },
+    { say: 'Под ногами кристалл гравитации. С ним меняешь силу тяжести прямо на ходу: Z — слабее, X — сильнее. Прыжок — W, ↑ или пробел.', focus: [3.5 * T, 11 * T, 40] }
   ],
-  goal: R => !R.crystal ? `Перепрыгни пропасть. Найди кристалл гравитации${R.inv.crystal ? ' и вставь его в постамент (F)' : ''}.` : 'Подбери силу тяжести g клавишами Z / X и прыгни (R). Смотри на пылинки: чем больше g, тем быстрее они падают. Не долетишь — упадёшь, перелетишь вверх — шипы.',
-  invText: R => R.inv.crystal ? 'В сумке: кристалл гравитации' : '',
-  targets(R) {
-    if (R.solved) return [];
-    const L = itemTargets(R), p = { x: C(5), y: 7 * T + 6, r: 24 };
-    if (R.inv.crystal) L.push({ ...p, key: 'F', label: 'вставить кристалл гравитации', act() { R.inv.crystal = 0; R.crystal = true; G.sfx.chime(); G.burst(C(5), 7 * T, 16, ['#e0c8ff', '#9d6bff', '#7fe0ff'], 50, 0); G.toast('Кристалл на месте! Меняй g клавишами Z и X (или кнопками внизу)', 6); } });
-    if (R.crystal) L.push({ ...p, label: 'кристалл: открыть учебник', act() { G.book.openTask(); } });
-    return L;
+  goal: R => R.solved ? 'Ворота открыты — иди к ним наверху слева.' : !R.crystal ? 'Подбери кристалл гравитации у себя под ногами и перепрыгни пропасть. Прыжок — W / ↑ / пробел.'
+    : R.stage === 1 ? 'Перепрыгни пропасть. Z — слабее g, X — сильнее. Смотри, как падают камешки.'
+    : R.stage === 2 ? 'Перелети пропасть под шипами. g можно менять прямо в полёте!'
+    : R.stage === 3 ? 'Поднимись на верхний ярус: до него 6 метров вверх.'
+    : 'Добеги до ворот слева. Плита над проходом падает с ускорением g.',
+  invText: R => R.crystal ? `Кристалл: g = ${fmt(gNow(R))} м/с² · ${gName(R)}` : '',
+  tags: R => {
+    if (R.solved) return [{ x: (GDOOR.x0 + GDOOR.x1) / 2 * T, y: GDOOR.y0 * T - 4, text: 'Выход' }];
+    const t = [];
+    if (R.stage === 1) t.push({ x: 7.75 * T, y: 9.5 * T, text: 'пропасть 5,5 м' });
+    if (R.stage === 2) t.push({ x: 18 * T, y: 11.2 * T, text: 'пропасть 4,7 м · шипы на высоте 2,4 м' });
+    if (R.stage === 3) t.push({ x: 21.6 * T, y: 8.5 * T, text: '↑ 6 м' });
+    if (R.stage === 4) t.push({ x: 9.75 * T, y: 4.6 * T, text: 'плита' });
+    return t;
   },
-  tags: R => R.solved || R.sim ? [] : [{ x: 12 * T, y: 5 * T, text: 'вид сбоку · пропасть 6 м · шипы на высоте 2 м', below: true }, { x: 8 * T + 8, y: 9 * T + 14, text: 'край: прыжок R', below: true }],
+  quick: R => [R.crystal ? { v: `g = ${fmt(gNow(R))} м/с² · ${gName(R)}`, step: d => { R.gi = Math.max(0, Math.min(3, R.gi + Math.sign(d))); R.flash = .35; G.sfx.whoosh(); if (!R.h.on) R.used.mid = (R.used.mid || 0) + 1; } } : { v: 'g = 9,8 · Земля (нужен кристалл)', step: null, why: 'Сначала подбери кристалл гравитации' }],
+  liveQuick: true,
   controls(R) {
-    const l = R.last, last = l ? `<p class="note">Прошлый прыжок: g = ${fmt(l.g)} → дальность ${fmt(l.L)} м, высота ${fmt(l.h)} м.</p>` : '';
-    if (!R.crystal) return `<div class="grp"><p class="q">Кристалл гравитации</p><p class="note">Сейчас g = 9,8 м/с², как на Земле. Найди кристалл и вставь его в постамент (F) — тогда сможешь менять g.</p>${last}</div>`;
-    return `<div class="grp"><p class="q">Сила тяжести g</p><div class="row"><input type="range" id="gs" min="10" max="250" step="5" value="${Math.round(R.g * 10)}" data-a="g" aria-label="Сила тяжести g"><span class="val" id="gv">g = ${fmt(R.g)} м/с²</span></div><div class="row">${GPRE.map(([n, v]) => `<button data-a="gp" data-v="${v}" class="${R.g === v ? 'sel' : ''}">${n} ${fmt(v)}</button>`).join('')}</div><p class="note">Ты прыгаешь со скоростью 6 м/с. Пропасть 6 м, шипы на высоте 2 м.</p>${last}</div>`;
+    return `<div class="grp"><p class="q">Кристалл гравитации</p><p class="note">${R.crystal ? `Сейчас g = ${fmt(gNow(R))} м/с² (${gName(R)}).` : 'Кристалл лежит у тебя под ногами.'} Меняй g клавишами Z и X — прямо на ходу и даже в прыжке.</p><p class="note">Луна 1,6 · Марс 3,7 · Земля 9,8 · Юпитер 24,8 м/с². Прыжок — W / ↑ / пробел. Цветной след показывает, какая g была в каждый момент прыжка.</p></div>`;
   },
-  onControl(R, a, v) { if (a === 'g') R.g = v / 10; if (a === 'gp') R.g = +v; },
-  quick: R => [R.crystal ? { v: `g = ${fmt(R.g)} м/с²  ·  ${(q => q ? (q[1] === R.g ? '' : '≈ ') + q[0] : 'своя планета')(GPRE.find(p => Math.abs(p[1] - R.g) <= .3))}`, step: d => { R.g = Math.max(1, Math.min(25, Math.round((R.g + d * .5) * 10) / 10)); } } : { v: 'g: вставь кристалл', step: null, why: 'Сначала вставь кристалл гравитации в постамент' }],
-  life: 'На Луне g в 6 раз меньше земного, поэтому астронавты «Аполлона» передвигались длинными медленными прыжками. А на Юпитере тот же прыжок был бы в 2,5 раза короче, чем на Земле.',
-  simple: 'В игре нет сопротивления воздуха и не учитывается рост героя. Формула L = v² / g верна для прыжка под 45° по ровной земле.',
-  readouts(R) { const e = G.$('gv'); if (e) e.textContent = `g = ${fmt(R.g)} м/с²`; },
-  run(R) {
-    const g = R.crystal ? R.g : 9.8, v = GV / Math.SQRT2;
-    R.j = { t: 0, g, phase: 'fly', x: 0, h: 0, vx: v, vy: v, out: gOut(g), trail: [], spark: 0, w: 0 };
-    G.P.x = GX - 6; G.P.y = 9 * T + 12; G.P.face = 1; G.P.z = 0; G.P.sc = 1; G.sfx.jump(); G.book.toggle(false);
-    return true;
-  },
-  simUpdate(R, dt) {
-    const j = R.j; j.spark = Math.max(0, j.spark - dt);
-    if (j.phase === 'fly') {
-      j.t += dt * GTS; j.x = j.vx * j.t; j.h = j.vy * j.t - j.g * j.t * j.t / 2; j.trail.push([j.x, Math.max(0, j.h)]);
-      if (j.h >= GH) { j.h = GH; j.phase = 'drop'; j.vz = 0; j.spark = .6; G.sfx.zap(); }
-      else if (j.h <= 0 && j.t > .05) {
-        j.h = 0;
-        if (GX + j.x * GS >= 15 * T - 1) { j.phase = 'land'; j.w = 0; G.sfx.place(); G.shake(1, .15); G.burst(GX + j.x * GS, 9 * T + 12, 10, ['#c9b48a', '#8a7a5c'], 30, 60, 10); }
-        else { j.phase = 'drop'; j.vz = 0; }
-      }
-    } else if (j.phase === 'drop') {
-      j.vz += j.g * dt * GTS; j.h -= j.vz * dt * GTS + dt * 2;
-      if (j.trail.length < 400) j.trail.push([j.x, j.h]);
-    } else j.w += dt;
-    // герой в комнате повторяет прыжок со схемы
-    G.P.x = Math.min(22 * T, GX - 6 + j.x * GS); G.P.z = j.h * 9; G.P.sc = j.h < 0 ? Math.max(0, 1 + j.h / 2.5) : 1;
-    if (j.phase === 'land' && j.w > .45) {
-      R.landX = Math.round(GX + j.x * GS); G.P.x = Math.max(15 * T + 6, R.landX); G.P.z = 0;
-      R.last = { g: j.g, L: jumpL(j.g), h: jumpH(j.g) }; R.lastJ = j; R.j = null;
-      return { ok: true, out: 1 };
+  move(R, dt) {
+    if (!G.playing || G.ui || G.fadeA > 0) return;
+    if (R.inv.crystal && !R.crystal) { R.crystal = true; R.inv.crystal = 0; G.sfx.chime(); G.toast('Кристалл гравитации у тебя! Z — слабее тяжесть, X — сильнее. Можно менять даже в прыжке', 7); G.refresh(); }
+    let ix = 0; const n = Math.ceil(dt / .008);
+    for (let i = 0; i < n; i++) ix = gStep(R, dt / n).ix;
+    const h = R.h;
+    if (h.y > 14.8) return gDie(R, 'pit');
+    if (overlap(heroBox(h), GSPK)) return gDie(R, 'spikes');
+    gUpdateSlab(R, dt);
+    // контрольные точки: стоишь на площадке — дальше начинаешь отсюда
+    if (h.on) {
+      const on = (x0, x1, y) => Math.abs(h.y - y) < .05 && h.x > x0 && h.x < x1;
+      if (R.stage === 1 && on(10.5, 15.5, 12)) { R.stage = 2; R.cp = 1; R.used.s1 = gNow(R); G.sfx.chime(); gSay(R, 'b', 'Перелетел! А теперь пропасть под шипами. Подумай, чем опасна слабая тяжесть.'); }
+      if (R.stage === 2 && on(20.2, 23, 12)) { R.stage = 3; R.cp = 2; R.used.s2 = [h.t0 ? h.t0.g : gNow(R), gNow(R)]; G.sfx.chime(); gSay(R, 'c', 'Отлично. Выход наверху, до верхнего яруса 6 метров. При какой g прыжок самый высокий?'); }
+      if (R.stage === 3 && on(GSLAB.trig, 20.2, 6)) { R.stage = 4; R.cp = 3; R.used.s3 = h.t0 ? h.t0.g : gNow(R); G.sfx.chime(); gSay(R, 'd', 'Последнее. Над проходом висит плита — наступишь на трещину, и она рухнет.'); }
+      if (R.stage === 4 && on(GDOOR.x0, 3.2, 6) && !R.solved) { R.used.s4 = gNow(R); G.solve(); }
+      if (R.solved && G.playing && !G.fading && on(GDOOR.x0, GDOOR.x1 + .2, 6)) G.next();
     }
-    if (j.phase === 'drop' && j.h < -3) {
-      R.last = { g: j.g, L: jumpL(j.g), h: jumpH(j.g) }; R.lastJ = j; R.lastOut = j.out; R.j = null;
-      G.P.x = GX - 6; G.P.z = 0; G.P.sc = 1; G.burst(G.P.x, G.P.y - 6, 12, ['#e0c8ff', '#b07cff'], 40, 0);
-      const msg = j.out === 2 ? 'Ай! Прыжок такой высокий, что ты врезался в шипы на своде.' : 'Не долетел: прыжок слишком короткий.';
-      return R.crystal ? { ok: false, out: j.out, msg } : { noCount: true, out: j.out, msg: msg + ' На Земле g = 9,8 — так далеко не прыгнуть. Нужен кристалл гравитации.' };
-    }
-    return null;
+    if (R.stage === 1 && !R.crystal && h.x > 4.4) gSay(R, 'a', 'Без кристалла? Смело. Кристалл лежит прямо за тобой.');
+    const P = G.P; P.x = h.x * T; P.y = h.y * T; P.z = 0; P.sc = 1;
+    P.moving = h.on && Math.abs(h.vx) > .3; if (P.moving) { P.walk += dt; P.step -= dt; if (P.step <= 0) { P.step = .3; G.sfx.step(); } }
+    if (ix) P.face = ix;
   },
-  hint: R => R.fails >= 3 ? SP + ': нужен прыжок от 6 до 8 м. Подставь в L = 36 / g. Я бы сам прыгнул, но я книга.' : R.lastOut === 2 ? SP + ': потолок — не батут. Чуть увеличь g.' : R.lastOut === 0 && R.fails >= 1 ? SP + ': не долетаешь — тяжесть слишком сильная. Уменьши g.' : '',
-  reset(R) { G.P.sc = 1; G.P.z = 0; },
+  update(R, dt) { R.flash = Math.max(0, R.flash - dt); gPebbles(R, dt); },
+  miss: R => Math.floor(R.deaths / 3),
+  life: 'На Луне g в 6 раз меньше земного, поэтому астронавты «Аполлона» передвигались длинными медленными прыжками. А на Юпитере тот же прыжок был бы в 2,5 раза короче, чем на Земле. Все тела — и герой, и камешки, и плита — падают с одним и тем же ускорением g.',
+  simple: 'В игре нет сопротивления воздуха, а герой может чуть-чуть рулить в воздухе — в жизни без опоры направление не изменить. Шаг по земле не зависит от g. Формула L = v² / g верна только для прыжка под 45° при постоянной g и старте и посадке на одной высоте.',
   drawUnder: gravDraw,
   objects: itemObjects,
-  lights: R => [...(R.crystal ? [[C(5), 7 * T, 40, 'rgba(157,107,255,.45)']] : []), [12 * T, 3 * T, 90, 'rgba(120,80,200,.10)']],
+  lights: R => [[3 * T + 8, 9.6 * T, 60, 'rgba(255,150,60,.25)'], [13 * T + 8, 3 * T, 60, 'rgba(255,150,60,.22)'], [22 * T + 8, 3.5 * T, 60, 'rgba(255,150,60,.22)'], [8 * T + 8, 3.4 * T, 60, 'rgba(255,150,60,.22)'], [17.5 * T, 9.6 * T, 70, 'rgba(200,210,255,.08)'], ...(R.crystal ? [[R.h.x * T, (R.h.y - .5) * T, 34, 'rgba(157,107,255,.25)']] : [])],
   page(R) {
-    const l = R.last || { g: R.g, L: jumpL(R.g), h: jumpH(R.g) };
-    return `<h3>Закон 2. Гравитация</h3><p>Земля притягивает всё к себе. Сила тяжести <b>F = m · g</b>. На Земле g = 9,8 м/с², на Луне — 1,6, на Юпитере — 24,8.</p><div class="fml">L = v² / g</div><p>Чем слабее тяжесть (меньше g), тем дальше и выше прыжок. Если прыгать под 45°, высота прыжка h = L / 4.</p><div class="mine"><b>Что сделал ты:</b> выставил g = ${fmt(l.g)} м/с². Прыжок: L = 36 / ${fmt(l.g)} = ${fmt(l.L)} м — хватило на 6-метровую пропасть, а высота ${fmt(l.h)} м не достала до шипов на 2 м.</div>`;
+    const u = R.used, f = v => v == null ? '—' : fmt(v), s2 = u.s2 || [];
+    return `<h3>Закон 2. Гравитация</h3><p>Все тела падают с одинаковым ускорением <b>g</b>, если не мешает воздух. На Земле g = 9,8 м/с², на Марсе — 3,7, на Луне — 1,6, на Юпитере — 24,8. Сила тяжести <b>F = m · g</b>.</p><div class="fml">L = v² / g</div><p>Чем меньше g, тем дольше полёт, а значит прыжок выше и дальше. Высота прыжка <b>h = v² / (2g)</b>, время полёта <b>t = 2v / g</b>, где v — скорость толчка вверх. Формула дальности L = v² / g верна только для прыжка под 45° при постоянной g, без воздуха и если старт и посадка на одной высоте. Когда ты менял g в полёте, работало более общее правило: скорость сохраняется, а дальше тело разгоняется вниз уже с новым ускорением.</p><div class="mine"><b>Что сделал ты:</b><br>Пропасть 5,5 м перелетел при g = ${f(u.s1)} м/с².<br>Под шипами: толчок при g = ${f(s2[0])}, посадка при g = ${f(s2[1])}${s2[0] != null && s2[0] !== s2[1] ? ' — ты сменил g прямо в полёте' : ''}.<br>Наверх на 6 м запрыгнул при g = ${f(u.s3)}.<br>Под плитой пробежал при g = ${f(u.s4)}: при слабой тяжести она падала дольше.</div>`;
   }
 };
 

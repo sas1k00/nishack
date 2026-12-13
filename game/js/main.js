@@ -46,7 +46,7 @@ G.solve = () => {
   if (R.solved) return;
   R.solved = true; R.doorT = 0; G.playing = false; G.sfx.win(); setTimeout(() => G.sfx.door(), 500);
   // звёзды: 3 — без ошибок, 2 — до двух ошибок, 1 — больше
-  const miss = room.law === 'lever' ? Math.max(R.hint || 0, R.sinks || 0) : (R.allFails || 0), stars = miss <= 1 ? 3 : miss <= 3 ? 2 : 1;   // одна проба бесплатно: эксперимент не наказывается
+  const miss = room.miss ? room.miss(R) : room.law === 'lever' ? Math.max(R.hint || 0, R.sinks || 0) : (R.allFails || 0), stars = miss <= 1 ? 3 : miss <= 3 ? 2 : 1;   // одна проба бесплатно: эксперимент не наказывается
   G.S.stars[G.S.room] = Math.max(G.S.stars[G.S.room] || 0, stars);
   G.shake(2, .3); G.slow = .9; if (!room.formula) G.showBanner('ЭКЗАМЕН СДАН!');
   setTimeout(() => G.sfx.heal(), 700);
