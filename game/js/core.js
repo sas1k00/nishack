@@ -767,7 +767,8 @@ function quickHud() {
   if (!L.length) { qEl.hidden = true; return; }
   const q = L[G.qi % L.length];
   qEl.hidden = false;
-  qEl.innerHTML = `<button data-q="-1" aria-label="Меньше"><span class="kk">Z </span>−</button><span class="qv${q.step ? '' : ' off'}"></span><button data-q="1" aria-label="Больше">+<span class="kk"> X</span></button>${L.length > 1 ? `<button data-q="n" aria-label="Следующая настройка"><span class="kk">C </span>▸ ${G.qi % L.length + 1}/${L.length}</button>` : ''}`;
+  if (q.toggle) qEl.innerHTML = `<span class="qv"></span><button data-q="1" aria-label="${q.toggle}">⇄ ${q.toggle}<span class="kk"> Z</span></button>`;
+  else qEl.innerHTML = `<button data-q="-1" aria-label="Меньше"><span class="kk">Z </span>−</button><span class="qv${q.step ? '' : ' off'}"></span><button data-q="1" aria-label="Больше">+<span class="kk"> X</span></button>${L.length > 1 ? `<button data-q="n" aria-label="Следующая настройка"><span class="kk">C </span>▸ ${G.qi % L.length + 1}/${L.length}</button>` : ''}`;
   qEl.querySelector('.qv').textContent = q.v;
 }
 let lastHint = '', lastInv = '', lastTags = '';

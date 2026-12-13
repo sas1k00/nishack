@@ -54,12 +54,21 @@ G.solve = () => {
   G.burst(G.P.x, G.P.y - 10, 40, conf, 90, 140, 60);
   if (G.doors.length) G.burst(G.doors[0][0] * T + G.doors.length * 8, T + 8, 30, conf, 70, 100, 30);
   // карточка закона по циклу: что увидел → гипотеза → закон → где в жизни → что упрощено
-  let html = `<div class="stars" aria-label="Звёзд: ${stars} из 3">${'★'.repeat(stars)}<span>${'★'.repeat(3 - stars)}</span></div>` + room.page(R);
-  const g = room.guess;
-  if (g && R.guess != null) html += `<div class="mine"><b>Твоя гипотеза:</b> «${g.opts[R.guess]}» — ${R.guess === g.r ? 'подтвердилась!' : `опыт показал другое: «${g.opts[g.r]}». Так и работает наука.`} ${g.why}</div>`;
-  if (room.life) html += `<div class="life"><b>Где это в жизни:</b> ${room.life}</div>`;
-  if (room.simple) html += `<p class="simple"><b>Упрощение в игре:</b> ${room.simple}</p>`;
-  if (room.law) { G.S.pages[room.law] = html; G.S.tab = room.law; G.book.newPage(); html += '<p><i>Страница записана в учебник: раздел «Страницы».</i></p>'; }
+  const starsH = `<div class="stars" aria-label="Звёзд: ${stars} из 3">${'★'.repeat(stars)}<span>${'★'.repeat(3 - stars)}</span></div>`, pageH = room.page(R);
+  const g = room.guess, ok = g && R.guess === g.r;
+  const hypo = g && R.guess != null ? `<b>Твоя гипотеза:</b> «${g.opts[R.guess]}» — ${ok ? 'подтвердилась!' : `опыт показал другое: «${g.opts[g.r]}». Так и работает наука.`}` : '';
+  // полная страница — в учебник: закон, объяснение, гипотеза, жизнь, упрощение
+  let full = starsH + pageH;
+  if (hypo) full += `<div class="mine">${hypo} ${g.why}</div>`;
+  if (room.life) full += `<div class="life"><b>Где это в жизни:</b> ${room.life}</div>`;
+  if (room.simple) full += `<p class="simple"><b>Упрощение в игре:</b> ${room.simple}</p>`;
+  // карточка на экране — коротко: заголовок, одна фраза, формула, что сделал ты, гипотеза
+  const doc = new DOMParser().parseFromString(`<div>${pageH}</div>`, 'text/html').body.firstChild;
+  const pick = sel => { const e = doc.querySelector(sel); return e ? e.outerHTML : ''; };
+  const firstP = doc.querySelector(':scope > p'), lead = firstP ? `<p>${(firstP.textContent.match(/^[^.!?]*[.!?]/) || [firstP.textContent])[0]}</p>` : '';
+  let html = starsH + pick('h3') + lead + pick('.fml') + pick('.mine') + (hypo ? `<p class="hypo">${hypo}</p>` : '');
+  if (room.law) { G.S.pages[room.law] = full; G.S.tab = room.law; G.book.newPage(); html += '<p class="note">Объяснение, «где это в жизни» и что упрощено — в учебнике, раздел «Страницы».</p>'; }
+  else html = full;
   G.refresh();
   const show = () => G.card(html, G.S.jury ? 'Дальше · к меню жюри' : 'Дальше', () => { if (G.S.jury) { G.fade(juryMenu); return; } G.playing = true; G.toast(room.law ? 'Глава вернулась в учебник. Дверь открыта — иди к ней' : 'Дверь открыта — иди к ней'); }, true, G.S.jury ? 1 : 5);
   if (room.formula) G.formulaFX(room.formula, () => setTimeout(show, 350)); else setTimeout(show, 1300);

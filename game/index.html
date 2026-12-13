@@ -77,6 +77,8 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid
 .fml{font:clamp(12px,1.2vw,15px)/1.6 var(--px);text-align:center;margin:12px 0;padding:12px 8px;background:#0d0817;color:#e6d2ff;border:2px solid var(--line);text-shadow:0 0 8px rgba(176,124,255,.7)}
 .mine{background:#21180c;border:2px solid #8a6a1a;padding:10px 12px;margin-top:10px;color:#f6e7b8}
 .mine b{color:var(--gold)}
+.hypo{margin-top:10px;font-size:.95em;color:#d9cfee}
+.hypo b{color:var(--gold)}
 table.res{border-collapse:collapse;width:100%;margin:10px 0}
 table.res td,table.res th{border-bottom:2px solid var(--line);padding:8px;text-align:left;font-weight:400}
 .ok{color:#6fe38a}.no{color:#ff6b5b}
@@ -92,7 +94,7 @@ table.res td,table.res th{border-bottom:2px solid var(--line);padding:8px;text-a
 .quick .qv.off{color:var(--mut)}
 .quick .qn{font-size:8px;color:var(--mut);white-space:nowrap}
 .hasq #toast{bottom:104px}
-.incut .quick,.incine .quick,.modal-on .quick{display:none}
+.quick[hidden],.incut .quick,.incine .quick,.modal-on .quick{display:none!important}
 .life{background:#0f2418;border:2px solid #2f7d3a;padding:10px 12px;margin-top:10px;color:#cdeed6}
 .life b{color:#5fe08a}
 .simple{color:var(--mut);font-size:9px;line-height:1.7;margin-top:8px;border-left:3px solid var(--line);padding-left:8px}
