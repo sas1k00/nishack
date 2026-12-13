@@ -184,7 +184,8 @@ G.runTest = (kind, done) => {
   const one = i => {
     if (i >= qs.length) return done(res);
     const q = qs[i];
-    G.ask(`<h3>Вопрос ${i + 1} из ${qs.length} · ${q.t}</h3>${q.img ? q.img() : ''}<p><b>${q.q}</b></p>`, [...q.o, NO], k => { res.push(k === q.r); one(i + 1); }, true);
+    const dots = qs.map((_, j) => j < i ? '●' : j === i ? '◉' : '○').join(' ');
+    G.ask(`<h3>Вопрос ${i + 1} из ${qs.length} · ${q.t}</h3><p class="note" aria-hidden="true">${dots} · «Не знаю» — тоже честный ответ</p>${q.img ? q.img() : ''}<p><b>${q.q}</b></p>`, [...q.o, NO], k => { res.push(k === q.r); one(i + 1); }, true);
   };
   one(0);
 };

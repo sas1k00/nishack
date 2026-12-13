@@ -78,6 +78,17 @@ table.res td,table.res th{border-bottom:2px solid var(--line);padding:8px;text-a
 .box.cut .say{min-height:3.8em}
 .skip{position:absolute;top:10px;right:12px;min-height:34px;font-size:8px;padding:0 10px}
 .incut .hudbot,.incut #bookBtn,.incut #toast{display:none}
+/* быстрые настройки опыта прямо в комнате: Z −, X +, C — следующая */
+.quick{position:fixed;left:50%;bottom:54px;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:6px;background:var(--glass);border:3px solid var(--edge);box-shadow:inset 0 0 0 2px var(--line);padding:5px 6px;font-size:10px;max-width:calc(100% - 20px)}
+.quick button{min-height:34px;min-width:44px;padding:0 8px;font-size:9px}
+.quick .qv{min-width:13em;text-align:center;color:var(--gold);white-space:nowrap}
+.quick .qv.off{color:var(--mut)}
+.quick .qn{font-size:8px;color:var(--mut);white-space:nowrap}
+.hasq #toast{bottom:104px}
+.incut .quick,.incine .quick,.modal-on .quick{display:none}
+.life{background:#0f2418;border:2px solid #2f7d3a;padding:10px 12px;margin-top:10px;color:#cdeed6}
+.life b{color:#5fe08a}
+.simple{color:var(--mut);font-size:9px;line-height:1.7;margin-top:8px;border-left:3px solid var(--line);padding-left:8px}
 /* пока открыто окно, кнопки музыки и экрана остаются над ним и нажимаются */
 .modal-on .hudtop{z-index:21}
 .modal-on #goalBar,.modal-on #bookBtn{visibility:hidden}
@@ -142,7 +153,9 @@ canvas.ill{display:block;width:100%;height:120px;margin:4px 0 10px;background:#0
 .pad .a,.pad .p{font-size:9px;line-height:1.8}
 .pad .a{grid-column:5;grid-row:1/3;background:#7a2b2b}.pad .p{grid-column:6;grid-row:1/3;background:#8a6a10}.pad .f{grid-column:5/7;grid-row:3;background:#2f7d3a;font-size:10px}
 @media (pointer:coarse){.pad{display:grid}.hudbot{bottom:170px}.hudbot .k,.tools .kb{display:none}#toast{bottom:220px}#modal.dlg .box{margin-bottom:0}}
-@media (pointer:coarse) and (orientation:landscape){.hudbot{bottom:10px;left:190px;right:180px;justify-content:center}#toast{bottom:62px}}
+@media (pointer:coarse) and (orientation:landscape){.hudbot{bottom:10px;left:190px;right:180px;justify-content:center}#toast{bottom:62px}.quick{bottom:56px}.hasq #toast{bottom:108px}}
+@media (pointer:coarse){.quick{bottom:178px}.quick .kk{display:none}.quick .qv{min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:9px}.quick button{white-space:nowrap}.hasq #toast{bottom:232px}}
+@media (pointer:coarse) and (orientation:landscape){.quick{bottom:56px}.hasq #toast{bottom:108px}}
 @media (pointer:coarse) and (orientation:portrait){.rot{display:block}}
 @media (max-width:700px){.goalbar{font-size:8px}.tools button{font-size:8px;padding:0 8px}}
 </style>
@@ -163,6 +176,7 @@ canvas.ill{display:block;width:100%;height:120px;margin:4px 0 10px;background:#0
     <button id="bookBtn" aria-controls="book" aria-expanded="false">Учебник<span class="kb"> · Tab</span><span class="dot">!</span></button>
   </div>
 </div>
+<div id="quick" class="quick" hidden></div>
 <div class="hudbot"><span id="hint"></span><span id="inv"></span><span class="k"><kbd>Shift</kbd> бег · <kbd>E</kbd> взять · <kbd>F</kbd> положить · <kbd>R</kbd> запуск · <kbd>Tab</kbd> учебник · <kbd>M</kbd> музыка</span></div>
 <div id="toast" role="status"></div>
 <p class="rot">Поверни телефон горизонтально — так поле больше</p>
@@ -198,7 +212,8 @@ canvas.ill{display:block;width:100%;height:120px;margin:4px 0 10px;background:#0
       <li>В каждой комнате закрыта дверь. Найди предметы, расставь их и открой дверь.</li>
       <li><b>WASD</b> — идти, <b>Shift</b> — бег, <b>E</b> — взять, вынуть или открыть, <b>F</b> — положить или поставить.</li>
       <li>В начале комнаты — короткая сценка и вопрос «Как думаешь?». Esc — пропустить сценку.</li>
-      <li>Опыт запускается кнопкой <b>R</b> сколько угодно раз.</li>
+      <li>Опыт запускается кнопкой <b>R</b> сколько угодно раз, R во время опыта — начать заново.</li>
+      <li><b>Z</b> и <b>X</b> — меньше и больше, <b>C</b> — следующая настройка (панель внизу экрана).</li>
       <li><b>Tab</b> — открыть или закрыть учебник, <b>Esc</b> — закрыть, <b>M</b> — музыка.</li>
     </ul>
   </details>

@@ -683,11 +683,36 @@ G.panel = (render, pick) => {
 let tt = 0;
 G.toast = (s, sec) => { const t = $('toast'); t.textContent = s; t.classList.add('on'); tt = sec || 3.2; };
 G.tickToast = dt => { if (tt > 0) { tt -= dt; if (tt <= 0) $('toast').classList.remove('on'); } };
+/* ---------- быстрые настройки опыта: room.quick(R) → [{ v: 'текст', step(d) | null }] ---------- */
+// Меняются прямо в комнате (Z −, X +, C — следующая), учебник открывать не нужно.
+G.qi = 0;
+const qEl = $('quick');
+const quickList = () => G.room && G.R && G.room.quick && G.S.phase === 'play' && !G.R.solved ? G.room.quick(G.R) : [];
+G.quickStep = d => {
+  const L = quickList(); if (!L.length || !G.playing || G.ui) return;
+  const q = L[G.qi % L.length]; if (!q.step) { G.toast(q.why || 'Это пока нельзя менять'); return; }
+  if (G.R.sim && !G.room.liveQuick) { G.toast('Подожди, опыт идёт. Или нажми R — начать заново'); return; }
+  q.step(d); G.sfx.blip(); if (G.room.onQuick) G.room.onQuick(G.R); G.refresh();
+};
+G.quickNext = () => { const L = quickList(); if (L.length > 1) { G.qi = (G.qi + 1) % L.length; G.sfx.blip(); } };
+qEl.addEventListener('pointerdown', e => { const b = e.target.closest('[data-q]'); if (!b) return; e.preventDefault(); G.au(); if (b.dataset.q === 'n') G.quickNext(); else G.quickStep(+b.dataset.q); });
+let lastQ = '';
+function quickHud() {
+  const L = G.playing || (G.R && G.R.sim) ? quickList() : [], key = L.map(q => q.v + !!q.step).join('|') + G.qi;
+  document.body.classList.toggle('hasq', L.length > 0);
+  if (key === lastQ) return; lastQ = key;
+  if (!L.length) { qEl.hidden = true; return; }
+  const q = L[G.qi % L.length];
+  qEl.hidden = false;
+  qEl.innerHTML = `<button data-q="-1" aria-label="Меньше"><span class="kk">Z </span>−</button><span class="qv${q.step ? '' : ' off'}"></span><button data-q="1" aria-label="Больше">+<span class="kk"> X</span></button>${L.length > 1 ? `<button data-q="n" aria-label="Следующая настройка"><span class="kk">C </span>▸ ${G.qi % L.length + 1}/${L.length}</button>` : ''}`;
+  qEl.querySelector('.qv').textContent = q.v;
+}
 let lastHint = '', lastInv = '', lastTags = '';
 G.hud = () => {
   const on = G.playing && !G.ui, e = on ? G.target('E') : null, f = on ? G.target('F') : null;
   const h = [e && e.label && `E — ${e.label}`, f && f.label && `F — ${f.label}`].filter(Boolean).join(' · ');
   if (h !== lastHint) { $('hint').textContent = h; lastHint = h; }
+  quickHud();
   const inv = G.room && G.room.invText && G.S.phase === 'play' ? G.room.invText(G.R) : '';
   if (inv !== lastInv) { $('inv').textContent = inv; lastInv = inv; }
   // надписи поверх поля: room.tags(R) → [{ x, y, text, below }]
@@ -716,6 +741,8 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape') { if (G.ui && G.ui.t === 'cine') G.cineSkip(); else if (G.ui && G.ui.t === 'panel') G.ui.go(); else if (G.book && G.book.isOpen()) G.book.toggle(false); }
   if (e.code === 'Tab' && !(e.target.closest && e.target.closest('#modal'))) { e.preventDefault(); if (!e.repeat && G.book) G.book.toggle(); }
   if (e.code === 'KeyR' && !e.repeat && !G.ui && !e.ctrlKey && !e.metaKey) { G.au(); G.runSim && G.runSim(); }
+  if ((e.code === 'KeyZ' || e.code === 'KeyX') && !G.ui && !e.ctrlKey && !e.metaKey) { G.au(); G.quickStep((e.code === 'KeyX' ? 1 : -1) * (G.keys.run ? 5 : 1)); }
+  if (e.code === 'KeyC' && !e.repeat && !G.ui && !e.ctrlKey && !e.metaKey) G.quickNext();
 });
 addEventListener('keyup', e => { const k = KM[e.code]; if (k) G.keys[k] = 0; if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') G.keys.run = 0; });
 // Ходьба не должна залипать: правый клик открывает меню браузера и «съедает» отпускание клавиши.

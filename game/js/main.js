@@ -7,23 +7,25 @@ G.S = fresh();
 G.loadRoom = i => {
   G.S.room = i; G.S.phase = 'play';
   G.room = G.ROOMS[i];
-  G.R = Object.assign({ fails: 0, solved: false, pred: null, sim: false, cool: 0, inv: {} }, G.room.init());
+  G.R = Object.assign({ fails: 0, solved: false, pred: null, sim: false, cool: 0, inv: {} }, G.room.init()); G.qi = 0;
   const [sx, sy] = G.room.start; G.P.x = sx * T + 8; G.P.y = sy * T + 12; G.P.face = 1;
   G.P.z = 0; G.P.sc = 1; G.slow = 0; G.fx = null;
   G.bake(); G.playing = false; G.book.toggle(false); G.book.show('task'); G.refresh(); G.music.play(G.room.music || 'dungeon'); G.parts = []; G.banner = null;
   const intro = G.room.scene ? cb => G.playScene(G.room.scene(G.R), cb) : cb => G.dialog(G.room.intro, cb);
-  intro(() => askGuess(() => { G.playing = true; const tb = matchMedia('(pointer:coarse)').matches ? 'Кнопка «Учебник»' : 'Учебник (Tab)', run = matchMedia('(pointer:coarse)').matches ? 'кнопка «Запуск»' : 'R'; const tip = G.room.openBook ? 'Настрой законы в учебнике' : G.room.run ? 'Запуск опыта — ' + run : i === 0 ? tb + ': задание и страницы' : ''; if (tip) G.toast(tip, 4); if (G.room.openBook) G.book.openTask(); G.refresh(); }));
+  intro(() => askGuess(() => { G.playing = true; const tb = matchMedia('(pointer:coarse)').matches ? 'Кнопка «Учебник»' : 'Учебник (Tab)', run = matchMedia('(pointer:coarse)').matches ? 'кнопка «Запуск»' : 'R'; const tip = G.room.quick ? 'Z / X — меняй настройку, C — следующая, R — запуск' : G.room.run ? 'Запуск опыта — ' + run : i === 0 ? tb + ': задание и страницы' : ''; if (tip) G.toast(tip, 4); G.refresh(); }));
 };
 
 // Догадка в начале комнаты: room.guess = { q, opts, r, why }. Ничего не блокирует, ответ раскрывается на странице учебника.
 function askGuess(done) {
   const g = G.room.guess;
   if (!g) return done();
-  G.ask(`<h3>Как думаешь?</h3><p>${g.q}</p><p class="note">Это догадка, а не оценка. Проверишь сам в комнате.</p>`, g.opts, k => { G.R.guess = k; G.sfx.blip(); done(); }, true);
+  G.ask(`<h3>Гипотеза: как думаешь, что будет?</h3><p>${g.q}</p><p class="note">Это не проверка, ошибиться можно. Учёные тоже сначала предполагают, а потом проверяют опытом. Проверишь сам в комнате.</p>`, g.opts, k => { G.R.guess = k; G.sfx.blip(); done(); }, true);
 }
 G.runSim = () => {
   const R = G.R, room = G.room;
-  if (!R || !room.run || R.solved || R.sim || R.cool > 0 || !G.playing || G.ui) return;
+  if (!R || !room.run || R.solved || !G.playing || G.ui) return;
+  // быстрый повтор: R во время опыта или сразу после него — начать заново
+  if (R.sim || R.cool > 0) { R.sim = false; R.cool = 0; if (room.reset) room.reset(R); }
   const r = room.run(R);
   if (typeof r === 'string') { G.toast(r); return; }
   R.sim = true; G.sfx.run(); G.refresh();
@@ -32,10 +34,10 @@ const QUIPS = ['Ты же собирался выучить физику. Вот
 function finishRun(res) {
   const R = G.R, room = G.room;
   const pm = '';
-  if (res.noCount) { G.sfx.fail(); G.shake(2, .25); G.toast(res.msg, 7); R.cool = 1.3; G.refresh(); return; }
-  if (res.next) { G.toast(res.msg + pm, 6); G.sfx.win(); R.cool = 1.3; G.refresh(); return; }
+  if (res.noCount) { G.sfx.fail(); G.shake(2, .25); G.toast(res.msg, 7); R.cool = .8; G.refresh(); return; }
+  if (res.next) { G.toast(res.msg + pm, 6); G.sfx.win(); R.cool = .8; G.refresh(); return; }
   if (res.ok) { G.toast('Получилось!' + pm); G.solve(); }
-  else { R.fails++; R.allFails = (R.allFails || 0) + 1; G.sfx.fail(); G.shake(2, .25); const h = (room.hint ? room.hint(R) : '') || (R.fails === 1 ? 'Учебник: ' + QUIPS[(Math.random() * QUIPS.length) | 0] : ''); G.toast(res.msg + pm + (h ? ' ' + h : ''), 7); R.cool = 1.3; }
+  else { R.fails++; R.allFails = (R.allFails || 0) + 1; G.sfx.fail(); G.shake(2, .25); const h = (room.hint ? room.hint(R) : '') || (R.fails === 1 ? 'Учебник: ' + QUIPS[(Math.random() * QUIPS.length) | 0] : ''); G.toast(res.msg + pm + (h ? ' ' + h : ''), 7); R.cool = .8; }
   G.refresh();
 }
 
@@ -44,16 +46,19 @@ G.solve = () => {
   if (R.solved) return;
   R.solved = true; R.doorT = 0; G.playing = false; G.sfx.win(); setTimeout(() => G.sfx.door(), 500);
   // звёзды: 3 — без ошибок, 2 — до двух ошибок, 1 — больше
-  const miss = room.law === 'lever' ? Math.max(R.hint || 0, R.sinks || 0) : (R.allFails || 0), stars = miss === 0 ? 3 : miss <= 2 ? 2 : 1;
+  const miss = room.law === 'lever' ? Math.max(R.hint || 0, R.sinks || 0) : (R.allFails || 0), stars = miss <= 1 ? 3 : miss <= 3 ? 2 : 1;   // одна проба бесплатно: эксперимент не наказывается
   G.S.stars[G.S.room] = Math.max(G.S.stars[G.S.room] || 0, stars);
   G.shake(2, .3); G.slow = .9; if (!room.formula) G.showBanner('ЭКЗАМЕН СДАН!');
   setTimeout(() => G.sfx.heal(), 700);
   const conf = ['#f1c40f', '#b07cff', '#5fe08a', '#4fa3ff', '#ff6b5b', '#ffffff'];
   G.burst(G.P.x, G.P.y - 10, 40, conf, 90, 140, 60);
   if (G.doors.length) G.burst(G.doors[0][0] * T + G.doors.length * 8, T + 8, 30, conf, 70, 100, 30);
+  // карточка закона по циклу: что увидел → гипотеза → закон → где в жизни → что упрощено
   let html = `<div class="stars" aria-label="Звёзд: ${stars} из 3">${'★'.repeat(stars)}<span>${'★'.repeat(3 - stars)}</span></div>` + room.page(R);
   const g = room.guess;
-  if (g && R.guess != null) html += `<div class="mine"><b>Твоя догадка в начале:</b> «${g.opts[R.guess]}» — ${R.guess === g.r ? 'верно!' : `на самом деле «${g.opts[g.r]}».`} ${g.why}</div>`;
+  if (g && R.guess != null) html += `<div class="mine"><b>Твоя гипотеза:</b> «${g.opts[R.guess]}» — ${R.guess === g.r ? 'подтвердилась!' : `опыт показал другое: «${g.opts[g.r]}». Так и работает наука.`} ${g.why}</div>`;
+  if (room.life) html += `<div class="life"><b>Где это в жизни:</b> ${room.life}</div>`;
+  if (room.simple) html += `<p class="simple"><b>Упрощение в игре:</b> ${room.simple}</p>`;
   if (room.law) { G.S.pages[room.law] = html; G.S.tab = room.law; G.book.newPage(); html += '<p><i>Страница записана в учебник: раздел «Страницы».</i></p>'; }
   G.refresh();
   const show = () => G.card(html, 'Дальше', () => { G.playing = true; G.toast(room.law ? 'Глава вернулась в учебник. Дверь открыта — иди к ней' : 'Дверь открыта — иди к ней'); }, true, 5);
@@ -100,6 +105,7 @@ function frame(t) {
   else if (room && R) {
     if (G.cine) G.cineUpdate(dt);
     if (room.update && G.S.phase === 'play') room.update(R, dt);
+    if (G.autoPick && G.playing && !G.ui && G.S.phase === 'play') G.autoPick(R);
     if (R.sim && room.simUpdate) { const res = room.simUpdate(R, dt); if (res) { R.sim = false; finishRun(res); } }
     if (R.cool > 0) { R.cool -= dt; if (R.cool <= 0) { R.cool = 0; room.reset && room.reset(R); G.refresh(); } }
     if (R.solved && G.playing && !G.fading && G.S.phase === 'play' && G.P.y < T + 8 && G.tile(Math.floor(G.P.x / T), 0) === 'D') G.next();
