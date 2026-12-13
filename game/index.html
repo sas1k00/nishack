@@ -59,6 +59,13 @@ kbd{font:9px var(--px);padding:1px 4px;border:2px solid var(--line);color:var(--
 .box .big{font-size:14px;min-width:7em;text-align:center;color:var(--gold)}
 .box .q{margin:1em 0 0}
 .box .note,.note{color:var(--mut);font-size:9px;line-height:1.7}
+.jury{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 2px}
+.jury button{text-align:left;padding:8px 10px;line-height:1.35}
+.jury button b{display:block}
+.jury button small{display:block;opacity:.8;font-size:.82em}
+.jury button.new b::after{content:' · новое';color:#c9a227}
+#juryOpen{margin-top:4px}
+@media (max-width:640px){.jury{grid-template-columns:1fr}}
 .opts{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;align-items:center}
 /* пиксельные кнопки */
 button{font:10px/1.4 var(--px);min-height:44px;padding:0 14px;color:#fff;background:#3a2766;border:3px solid var(--edge);border-radius:0;box-shadow:inset -3px -3px 0 #22163f,inset 3px 3px 0 #6b4cb3;cursor:pointer}
@@ -177,13 +184,14 @@ canvas.ill{display:block;width:100%;height:120px;margin:4px 0 10px;background:#0
 <div class="hudtop">
   <div class="goalbar px" id="goalBar" title="Открыть учебник"></div>
   <div class="tools">
+    <button id="juryBtn" hidden aria-label="Меню жюри: выбрать комнату">☰ Жюри</button>
     <button id="musicBtn" aria-label="Музыка">♪ Вкл</button>
     <button id="fsBtn" aria-label="Во весь экран">⛶ Экран</button>
     <button id="bookBtn" aria-controls="book" aria-expanded="false">Учебник<span class="kb"> · Tab</span><span class="dot">!</span></button>
   </div>
 </div>
 <div id="quick" class="quick" hidden></div>
-<div class="hudbot"><span id="hint"></span><span id="inv"></span><span class="k"><kbd>Shift</kbd> бег · <kbd>E</kbd> взять · <kbd>F</kbd> положить · <kbd>R</kbd> запуск · <kbd>Tab</kbd> учебник · <kbd>M</kbd> музыка</span></div>
+<div class="hudbot"><span id="hint"></span><span id="inv"></span><span class="k" id="keys"><kbd>Shift</kbd> бег · <kbd>E</kbd> взять · <kbd>F</kbd> положить · <kbd>R</kbd> запуск · <kbd>Tab</kbd> учебник · <kbd>M</kbd> музыка</span></div>
 <div id="toast" role="status"></div>
 <p class="rot">Поверни телефон горизонтально — так поле больше</p>
 <div id="modal"></div>

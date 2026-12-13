@@ -290,7 +290,7 @@ G.blocked = (tx, ty) => {
   if (G.propSolid && G.propSolid.has(tx + ',' + ty)) return true;
   return !!(G.room.solidAt && G.room.solidAt(G.R, tx, ty));
 };
-G.freeAt = (x, y) => [[x - 5, y - 4], [x + 5, y - 4], [x - 5, y + 1], [x + 5, y + 1]].every(([a, b]) => !G.blocked(Math.floor(a / T), Math.floor(b / T)));
+G.freeAt = (x, y) => [[x - 5, y - 4], [x + 5, y - 4], [x - 5, y + 1], [x + 5, y + 1]].every(([a, b]) => !G.blocked(Math.floor(a / T), Math.floor(b / T))) && !(G.room.blockPx && G.R && G.room.blockPx(G.R, x, y));
 
 /* ---------- отрисовка тайлов ---------- */
 const WALLS = '#TBDW';
@@ -771,9 +771,14 @@ function quickHud() {
   qEl.querySelector('.qv').textContent = q.v;
 }
 let lastHint = '', lastInv = '', lastTags = '';
+let lastStage, lastRoom;
+const keysEl = document.getElementById('keys'), KEYS0 = keysEl ? keysEl.innerHTML : '';
 const padA = document.querySelector('.pad .a'), padP = document.querySelector('.pad .p'), padF = document.querySelector('.pad .f');
 G.hud = () => {
-  const fl = G.room && G.room.side ? 'Прыжок' : 'Запуск'; if (padF && padF.textContent !== fl) padF.textContent = fl;
+  const fl = G.room && (G.room.padF || (G.room.side ? 'Прыжок' : G.room.objs ? 'Сброс' : 'Запуск'));
+  if (G.R && G.R.stage !== undefined && G.R.stage !== lastStage) { const fresh = lastStage !== undefined && lastRoom === G.R; lastStage = G.R.stage; lastRoom = G.R; if (fresh && G.refresh) G.refresh(); }
+  const kh = G.room && G.room.keys || KEYS0; if (keysEl && keysEl.dataset.k !== kh) { keysEl.innerHTML = kh; keysEl.dataset.k = kh; } if (padF && padF.textContent !== fl) padF.textContent = fl;
+  const pl = G.room && G.room.padP || 'F<br>положить'; if (padP && padP.innerHTML !== pl) padP.innerHTML = pl;
   const on = G.playing && !G.ui, e = on ? G.target('E') : null, f = on ? G.target('F') : null;
   const h = [e && e.label && `E — ${e.label}`, f && f.label && `F — ${f.label}`].filter(Boolean).join(' · ');
   if (h !== lastHint) { $('hint').textContent = h; lastHint = h; padA.classList.toggle('on', !!e); padP.classList.toggle('on', !!f); }

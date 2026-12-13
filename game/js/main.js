@@ -12,7 +12,7 @@ G.loadRoom = i => {
   G.P.z = 0; G.P.sc = 1; G.slow = 0; G.fx = null;
   G.bake(); G.playing = false; G.book.toggle(false); G.book.show('task'); G.refresh(); G.music.play(G.room.music || 'dungeon'); G.parts = []; G.banner = null;
   const intro = G.room.scene ? cb => G.playScene(G.room.scene(G.R), cb) : cb => G.dialog(G.room.intro, cb);
-  intro(() => askGuess(() => { G.playing = true; const tb = matchMedia('(pointer:coarse)').matches ? 'Кнопка «Учебник»' : 'Учебник (Tab)', run = matchMedia('(pointer:coarse)').matches ? 'кнопка «Запуск»' : 'R'; const tip = G.room.quick ? (matchMedia('(pointer:coarse)').matches ? 'Кнопки − и + внизу меняют настройку, ▸ — следующая' : 'Z / X — меняй настройку, C — следующая, R — запуск') : G.room.run ? 'Запуск опыта — ' + run : i === 0 ? (matchMedia('(pointer:coarse)').matches ? 'Джойстик слева, до упора — бег. Нажми на предмет, чтобы взять или поставить' : tb + ': задание и страницы') : ''; if (tip) G.toast(tip, i === 0 ? 6 : 4); G.refresh(); }));
+  intro(() => askGuess(() => { G.playing = true; const tb = matchMedia('(pointer:coarse)').matches ? 'Кнопка «Учебник»' : 'Учебник (Tab)', run = matchMedia('(pointer:coarse)').matches ? 'кнопка «Запуск»' : 'R'; const tip = G.room.tip && !matchMedia('(pointer:coarse)').matches ? G.room.tip : G.room.quick ? (matchMedia('(pointer:coarse)').matches ? 'Кнопки − и + внизу меняют настройку, ▸ — следующая' : 'Z / X — меняй настройку, C — следующая, R — запуск') : G.room.run ? 'Запуск опыта — ' + run : i === 0 ? (matchMedia('(pointer:coarse)').matches ? 'Джойстик слева, до упора — бег. Нажми на предмет, чтобы взять или поставить' : tb + ': задание и страницы') : ''; if (tip) G.toast(tip, i === 0 ? 6 : 4); G.refresh(); }));
 };
 
 // Догадка в начале комнаты: room.guess = { q, opts, r, why }. Ничего не блокирует, ответ раскрывается на странице учебника.
@@ -61,7 +61,7 @@ G.solve = () => {
   if (room.simple) html += `<p class="simple"><b>Упрощение в игре:</b> ${room.simple}</p>`;
   if (room.law) { G.S.pages[room.law] = html; G.S.tab = room.law; G.book.newPage(); html += '<p><i>Страница записана в учебник: раздел «Страницы».</i></p>'; }
   G.refresh();
-  const show = () => G.card(html, 'Дальше', () => { G.playing = true; G.toast(room.law ? 'Глава вернулась в учебник. Дверь открыта — иди к ней' : 'Дверь открыта — иди к ней'); }, true, 5);
+  const show = () => G.card(html, G.S.jury ? 'Дальше · к меню жюри' : 'Дальше', () => { if (G.S.jury) { G.fade(juryMenu); return; } G.playing = true; G.toast(room.law ? 'Глава вернулась в учебник. Дверь открыта — иди к ней' : 'Дверь открыта — иди к ней'); }, true, G.S.jury ? 1 : 5);
   if (room.formula) G.formulaFX(room.formula, () => setTimeout(show, 350)); else setTimeout(show, 1300);
 };
 
@@ -69,16 +69,38 @@ let fade = null;
 G.fade = cb => { fade = { t: 0, cb, done: false }; G.fading = true; };
 G.next = () => {
   G.playing = false; G.sfx.door();
-  G.fade(() => { if (G.S.room < G.ROOMS.length - 1) G.loadRoom(G.S.room + 1); else finish(); });
+  G.fade(() => { if (G.S.jury) juryMenu(); else if (G.S.room < G.ROOMS.length - 1) G.loadRoom(G.S.room + 1); else finish(); });
 };
 
-function title() {
+function backdrop() {
   G.S.phase = 'title'; G.room = G.ROOMS[0]; G.R = Object.assign({ fails: 0, solved: false, inv: {} }, G.room.init());
-  G.P.x = G.room.start[0] * T + 8; G.P.y = G.room.start[1] * T + 12; G.bake(); G.playing = false; G.refresh();
+  G.P.x = G.room.start[0] * T + 8; G.P.y = G.room.start[1] * T + 12; G.bake(); G.playing = false; G.book.toggle(false); G.refresh();
   G.music.play('calm');
-  G.card('<h3>Параграф. Подземелье законов</h3><p>Игра, в которой физику не зубрят, а открывают. Формулы исчезли из учебника, и его мир рассыпается. Верни законы на место — и выберешься домой.</p><p class="note">Музыка: клавиша M или кнопка ♪. Совет: кнопка «⛶ Экран» — на весь экран.</p>', 'Начать', () => G.story.play(() =>
+}
+/* Режим жюри: любая комната сразу, без сюжета и тестов. Обычный путь игрока не меняется. */
+const JURY = [
+  'Предсказание → опыт: мешки с песком на льду меняют трение, шар должен встать на плиту.',
+  'Вид сбоку. Сила тяжести меняется прямо в прыжке: Земля → Марс над пропастью, Луна для подъёма.',
+  'Рычаг: гири на мосту, баланс F1·L1 = F2·L2 виден на рисунке.',
+  'Магнитная перчатка в реальном времени: железо тянется к любому полюсу, блок-магнит отталкивается.',
+  'Ток I = U / R управляет миром: лампа, лифт-платформа, ворота. Слишком большой ток — перегрев.',
+  'Экзамен главы: все законы вместе, учебник открыт.',
+  'Бонус: первая космическая скорость v1 = √(g·R) для Земли и Марса.'];
+function juryMenu() {
+  backdrop(); G.S.jury = true; juryBtn.hidden = true;
+  const st = G.S.stars || {};
+  const list = G.ROOMS.map((r, i) => `<button data-room="${i}"${[1, 3, 4].includes(i) ? ' class="new"' : ''}><b>${r.title}${st[i] ? ' ' + '★'.repeat(st[i]) : ''}</b><small>${JURY[i] || ''}</small></button>`).join('');
+  G.card(`<h3>Режим жюри</h3><p class="note">Любую комнату можно открыть сразу. Сюжет и вопросы до/после пропущены, сценки — кнопкой «Пропустить». После решения комнаты вернёшься сюда. Кнопка «☰ Жюри» вверху — в меню в любой момент.</p><div class="jury">${list}</div>`, 'Назад к титулу', () => { G.S.jury = false; title(); }, true);
+  document.querySelectorAll('#modal [data-room]').forEach(b => b.onclick = () => { G.au(); G.closeUI(); G.loadRoom(+b.dataset.room); juryBtn.hidden = false; });
+}
+const juryBtn = G.$('juryBtn');
+juryBtn.onclick = () => { if (!G.S.jury || G.fading) return; G.au(); if (G.cine) { G.cine.done = null; G.cineSkip(); } G.closeUI(); G.playing = false; G.fade(juryMenu); };
+function title() {
+  backdrop(); juryBtn.hidden = true;
+  G.card('<h3>Параграф. Подземелье законов</h3><p>Игра, в которой физику не зубрят, а открывают. Формулы исчезли из учебника, и его мир рассыпается. Верни законы на место — и выберешься домой.</p><p class="note">Музыка: клавиша M или кнопка ♪. Совет: кнопка «⛶ Экран» — на весь экран.</p><p><button id="juryOpen">Режим жюри — выбрать комнату</button></p>', 'Начать', () => G.story.play(() =>
     G.card(`<h3>Сначала ${G.TESTS.pre.length} вопросов</h3>`+'<p>Это не на оценку. В конце будут похожие вопросы — так видно, чему научила игра.</p>', 'Поехали', () =>
       G.runTest('pre', r => { G.S.pre = r; G.loadRoom(0); }), true)), false);
+  const jo = G.$('juryOpen'); if (jo) jo.onclick = e => { e.stopPropagation(); G.au(); G.closeUI(); juryMenu(); };
 }
 function finish() {
   G.S.phase = 'done'; G.playing = false;

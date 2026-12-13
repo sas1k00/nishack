@@ -468,6 +468,7 @@ function gravDraw(R) {
 }
 const RG = {
   law: 'gravity', title: 'Комната 2. Бездна', formula: 'L = v² / g', side: true,
+  keys: '<kbd>A</kbd><kbd>D</kbd> бег · <kbd>Space</kbd>/<kbd>W</kbd> прыжок · <kbd>Z</kbd><kbd>X</kbd> сила тяжести (можно в прыжке!) · <kbd>Tab</kbd> учебник',
   guess: { q: 'На Луне сила тяжести в 6 раз слабее, чем на Земле. Каким будет там твой прыжок?', opts: ['короче', 'таким же', 'дальше и выше'], r: 2, why: 'Тяжесть тянет вниз слабее, и прыжок длится дольше: ты улетаешь дальше и выше.' },
   scroll: [12, 11, 'Астронавты на Луне не ходили, а прыгали, как кенгуру: сила тяжести там в 6 раз меньше земной. А на Юпитере ты бы весил в 2,5 раза больше, чем дома.'],
   map: GMAP,
@@ -536,164 +537,352 @@ const RG = {
 };
 
 /* =========================================================
-   Комната 3. Магниты
+   Комната 3. Магниты: перчатка-магнит в реальном времени
    ========================================================= */
+// У героя магнитная перчатка: F — включить или выключить, Z / X — полюс S или N. Сила действует сразу.
+// Железо (ключ, ящик) намагничивается и тянется к любому полюсу. Блок-магнит — два полюса рядом (N слева, S справа):
+// одноимённые отталкиваются, разноимённые притягиваются, поэтому его можно и тянуть, и толкать.
+// Сила ограничена и быстро слабеет с расстоянием, есть трение покоя и вязкость, ящики не проходят сквозь стены.
+// Испытания: 1) ключ за решёткой; 2) железный ящик в обход колонны на плиту; 3) блок-магнит в угол, куда не встать.
+const MRow = set => { const a = [...'#' + '.'.repeat(22) + '#']; for (const [i, c] of set) a[i] = c; return a.join(''); };
+const MMAP = [TOP,
+  MRow([[5, '#'], [6, '#'], [12, '#']]), MRow([[5, '#'], [6, '#'], [12, '#']]), MRow([[5, '#'], [6, '#'], [12, '#']]), MRow([[5, '#'], [6, '#'], [12, 'G']]),
+  MRow([[12, '#']]), MRow([[12, '#']]), MRow([[12, '#']]), '######A#################',
+  MRow([[3, 'J']]), MRow([[3, 'J']]), MRow([[1, 'J'], [2, 'J']]), F, BOT];
+const MK = { iron: 10, key: 4, mag: 13 }, MM = { iron: 1, key: .3, mag: 1 }, MRANGE = 4.5, MF0 = .35, MVMAX = 3, MDAMP = 1.6;
+const MP1 = { x: 9.5, y: 2.5 }, MP2 = { x: 22.5, y: 1.5 };
+const magHand = () => ({ x: G.P.x / T, y: (G.P.y - 6) / T });
+const objTile = (R, o, tx, ty) => G.tile(tx, ty) === 'J' ? o.kind !== 'key' : G.blocked(tx, ty);
+function objHits(R, o, x, y) {
+  const h = o.h;
+  for (let ty = Math.floor(y - h); ty <= Math.floor(y + h - 1e-6); ty++) for (let tx = Math.floor(x - h); tx <= Math.floor(x + h - 1e-6); tx++) if (objTile(R, o, tx, ty)) return true;
+  for (const q of R.objs) if (q !== o && !q.gone && q.kind !== 'key' && o.kind !== 'key' && Math.hypot(q.x - x, q.y - y) < .84) return true;
+  return false;
+}
+// сила перчатки на предмет: сумма по полюсам, каждый — k / d², направление по линии от руки
+function magForce(R, o) {
+  if (!R.on) return [0, 0];
+  const H = magHand(), g = R.pole === 'N' ? 1 : -1, poles = o.kind === 'mag' ? [[o.x - .35, o.y, 1], [o.x + .35, o.y, -1]] : [[o.x, o.y, -g]];
+  let fx = 0, fy = 0;
+  for (const [px, py, q] of poles) {
+    const dx = px - H.x, dy = py - H.y, d = Math.max(.8, Math.hypot(dx, dy));
+    if (d > MRANGE) continue;
+    const f = MK[o.kind] * g * q / (d * d) * (1 - Math.pow(d / MRANGE, 4));
+    fx += f * dx / d; fy += f * dy / d;
+  }
+  return [fx, fy];
+}
+function magStep(R, dt) {
+  const H = magHand();
+  for (const o of R.objs) {
+    if (o.gone) continue;
+    const [fx, fy] = magForce(R, o), F = Math.hypot(fx, fy); o.F = F; o.fx = fx; o.fy = fy;
+    if (Math.hypot(o.vx, o.vy) < .05 && F < MF0) { o.vx = o.vy = 0; continue; }
+    const m = MM[o.kind]; o.vx = (o.vx + fx / m * dt) * Math.exp(-MDAMP * dt); o.vy = (o.vy + fy / m * dt) * Math.exp(-MDAMP * dt);
+    const sp = Math.hypot(o.vx, o.vy); if (sp > MVMAX) { o.vx *= MVMAX / sp; o.vy *= MVMAX / sp; }
+    const nx = o.x + o.vx * dt; if (objHits(R, o, nx, o.y)) o.vx = 0; else o.x = nx;
+    const ny = o.y + o.vy * dt; if (objHits(R, o, o.x, ny)) o.vy = 0; else o.y = ny;
+    // в героя предмет не въезжает (кроме ключа — его герой ловит)
+    const dx = o.x - H.x, dy = o.y - H.y, d = Math.hypot(dx, dy);
+    if (o.kind === 'key') { if (d < .9) { o.gone = true; R.key = true; G.sfx.pick(); } continue; }
+    if (d < .9 && d > 1e-3) { const px = H.x + dx / d * .9, py = H.y + dy / d * .9; if (!objHits(R, o, px, o.y)) o.x = px; if (!objHits(R, o, o.x, py)) o.y = py; const vn = (o.vx * dx + o.vy * dy) / d; if (vn < 0) { o.vx -= vn * dx / d; o.vy -= vn * dy / d; } }
+  }
+}
+const onPlate = (o, p) => !o.gone && Math.abs(o.x - p.x) < .45 && Math.abs(o.y - p.y) < .45;
+function magArrow(x0, y0, x1, y1, col, out) {
+  const d = Math.hypot(x1 - x0, y1 - y0); if (d < 1) return;
+  const ux = (x1 - x0) / d, uy = (y1 - y0) / d;
+  for (let s = 10; s < d - 8; s += 6) { const ph = ((G.time * 30 * (out ? 1 : -1)) % 6 + 6) % 6, t = s + ph; if (t > d - 8) continue; box(Math.round(x0 + ux * t), Math.round(y0 + uy * t), 2, 1, col); }
+}
 const R3 = {
   law: 'magnet', title: 'Комната 4. Железный склад', formula: 'N-S: тянутся',
-  life: 'Магниты держат дверцу холодильника, крутят электромоторы и поднимают металлолом краном с электромагнитом.',
-  simple: 'В игре сила магнита ослабевает как 1/d². На самом деле у магнита два полюса рядом, поэтому сила с расстоянием падает ещё быстрее.',
   guess: { q: 'У ящика сбоку полюс N. К нему поднесли магнит тоже полюсом N. Что будет с ящиком?', opts: ['притянется', 'оттолкнётся', 'ничего'], r: 1, why: 'Одноимённые полюса отталкиваются, разноимённые притягиваются.' },
-  props: [['poster', 7, 0], ['shelf', 13, 0], ['poster', 19, 0], ['crate', 1, 1], ['crate', 2, 1], ['barrel', 21, 1], ['crate', 22, 1], ['scrap', 8, 2], ['crack', 12, 3], ['chest', 22, 6], ['barrel', 1, 11], ['scrap', 15, 11], ['barrel', 22, 11], ['gears', 4, 12]],
-  scroll: [1, 6, 'Земля — тоже огромный магнит. Стрелка компаса — маленький магнит: она поворачивается вдоль магнитного поля Земли и показывает на север.'],
-  map: [TOP, F, F, PIL, F, "#....m............m....#", F, PIL, F, "#.......m........s.m...#", F, F, F, BOT],
+  props: [['poster', 7, 0], ['shelf', 13, 0], ['poster', 19, 0], ['barrel', 22, 12], ['crate', 21, 12], ['gears', 16, 12], ['scrap', 19, 9], ['barrel', 13, 7], ['chest', 22, 7], ['crack', 9, 6]],
+  scroll: [1, 7, 'Земля — тоже огромный магнит. Стрелка компаса — маленький магнит: она поворачивается вдоль магнитного поля Земли и показывает на север.'],
+  map: MMAP,
   start: [11, 12],
-  intro: [[SP, 'Два ящика, две плиты. Верхний ящик железный, у нижнего свои полюса: слева N, справа S.'], [SP, 'Найди два магнита. F — поставить магнит на подставку или повернуть его другим полюсом, E — забрать обратно.']],
-  init() {
-    const peds = [{ tx: 5, ty: 5, mag: null }, { tx: 18, ty: 5, mag: null }, { tx: 8, ty: 9, mag: null }, { tx: 19, ty: 9, mag: null }];
-    const A = { kind: 'iron', x: 13, fx: 13, start: 13, ty: 5, plate: 6, peds: [peds[0], peds[1]] };
-    const B = { kind: 'mag', x: 12, fx: 12, start: 12, ty: 9, plate: 16, peds: [peds[2], peds[3]] };
-    return { items: [item('magnet', 2, 2), item('magnet', 21, 12)], inv: { magnet: 0 }, peds, crates: [A, B], cs: null };
-  },
+  padP: 'F<br>магнит', padF: 'Сброс',
+  keys: '<kbd>F</kbd> перчатка вкл/выкл · <kbd>Z</kbd> полюс S · <kbd>X</kbd> полюс N · <kbd>R</kbd> вернуть предметы · <kbd>Tab</kbd> учебник',
+  tip: 'F — включить перчатку, Z / X — полюс S / N, R — вернуть предметы',
+  intro: [[SP, 'Железный склад. У тебя магнитная перчатка: F — включить, Z / X — полюс. Ключ за решёткой, ящик и блок-магнит — их надо доставить на плиты.']],
+  init: () => ({ on: false, pole: 'N', key: false, gateA: false, gateB: false, stage: 1, said: {}, resets: 0, stuck: 0, pullT: 0, rec: {},
+    objs: [{ kind: 'key', x: 1.6, y: 9.6, sx: 1.6, sy: 9.6, h: .22, vx: 0, vy: 0, st: 1 }, { kind: 'iron', x: 2.5, y: 2.5, sx: 2.5, sy: 2.5, h: .42, vx: 0, vy: 0, st: 2 }, { kind: 'mag', x: 16.5, y: 5.5, sx: 16.5, sy: 5.5, h: .42, vx: 0, vy: 0, st: 3 }] }),
   scene: () => [
-    { d: .9, focus: [12.5 * T, 7.5 * T, 120] },
-    { say: 'Два ящика, две плиты. Толкать ящики я тебе не дам — надорвёшься. Тут нужны магниты.' },
-    { say: 'Верхний ящик железный. У нижнего свои полюса: слева N, справа S. Найди два магнита: F — поставить на подставку или повернуть, E — забрать. Запуск — R.', focus: [2 * T + 8, 2 * T + 8, 60] }
+    { d: .7, focus: [12 * T, 7 * T, 200] },
+    { say: 'Железный склад. Толкать ящики руками я тебе не дам — надорвёшься. Держи магнитную перчатку.', focus: [11.5 * T, 12 * T, 50] },
+    { say: 'F — включить или выключить, Z и X — полюс S или N. Ключ за решёткой, железный ящик и блок-магнит с полюсами. Ящикам — на плиты.', focus: [2 * T, 10 * T, 60] }
   ],
-  goal: R => `Поставь оба ящика на плиты. Магнитов найдено: ${found(R, 'magnet')} из 2.`,
-  invText: R => `Магниты в сумке: ${R.inv.magnet || 0}`,
-  solidAt: (R, tx, ty) => R.crates.some(c => c.x === tx && c.ty === ty),
+  goal: R => R.solved ? 'Выход открыт — иди к двери.' : R.stage === 1 ? 'Достань ключ из-за решётки слева внизу. F — включить перчатку.'
+    : R.stage === 2 ? 'Доставь железный ящик на плиту справа от колонны. Ящик едет к тебе — встань так, чтобы провести его в обход.'
+    : 'Загони блок-магнит на плиту в правом верхнем углу. Встать в угол нельзя — значит, тянуть не выйдет.',
+  quick: R => [{ v: `перчатка: полюс ${R.pole} · ${R.on ? 'включена' : 'выключена (F)'}`, step: d => { const was = R.pole; R.pole = d > 0 ? 'N' : 'S'; if (was !== R.pole && R.on && R.objs.some(o => !o.gone && o.kind !== 'mag' && o.F > .1)) R.ironSwap = (R.ironSwap || 0) + 1; if (R.ironSwap === 2) { R.ironSwap = 3; G.toast(SP + ': заметил? Железу всё равно, какой полюс: оно тянется к любому.', 7); } } }],
+  liveQuick: true,
+  invText: R => `Перчатка: ${R.on ? 'вкл' : 'выкл'} · полюс ${R.pole}${R.key ? ' · ключ у тебя' : ''}`,
+  solidAt: (R, tx, ty) => { const c = G.tile(tx, ty); return c === 'J' || (c === 'A' && !R.gateA) || (c === 'G' && !R.gateB); },
+  blockPx: (R, x, y) => R.objs.some(o => !o.gone && o.kind !== 'key' && Math.hypot(o.x * T - x, o.y * T - (y - 6)) < .9 * T),
   targets(R) {
     if (R.solved) return [];
-    const L = itemTargets(R);
-    for (const p of R.peds) {
-      const t = { x: C(p.tx), y: p.ty * T + 8, r: 24 };
-      if (!p.mag && R.inv.magnet > 0) L.push({ ...t, key: 'F', label: 'поставить магнит полюсом N к ящику', act() { p.mag = 'N'; R.inv.magnet--; G.sfx.place(); } });
-      if (p.mag) {
-        const o = p.mag === 'N' ? 'S' : 'N';
-        L.push({ ...t, key: 'F', label: `повернуть магнит полюсом ${o} к ящику`, act() { p.mag = o; G.sfx.blip(); } });
-        L.push({ ...t, label: 'забрать магнит', act() { p.mag = null; R.inv.magnet++; G.sfx.pick(); } });
-      }
-    }
-    return L;
+    return [{ x: G.P.x, y: G.P.y - 4, r: 999, key: 'F', noPrompt: true, label: R.on ? 'выключить перчатку' : 'включить перчатку', act() { R.on = !R.on; G.sfx.blip(); if (R.on) G.sfx.hum(); G.refresh(); } }];
   },
   run(R) {
-    if (!R.peds.some(p => p.mag)) return 'Сначала поставь магниты на подставки.';
-    resetCrates(R.crates); R.cs = { t: 0, steps: 0, wait: 0 }; return true;
+    R.resets++;
+    for (const o of R.objs) if (!o.gone && o.st >= R.stage && !(o.st === 2 && R.gateB)) { o.x = o.sx; o.y = o.sy; o.vx = o.vy = 0; }
+    G.sfx.page(); return 'Предметы этого испытания вернулись на места';
   },
-  simUpdate(R, dt) {
-    if (!stepCrates(R.cs, R.crates, dt)) return null;
-    R.cs.wait += dt; if (R.cs.wait < .4) return null;
-    const [A, B] = R.crates, okA = A.x === A.plate, okB = B.x === B.plate, out = B.first < 0 ? 0 : B.first > 0 ? 1 : 2;
-    const moved = R.crates.some(c => c.x !== c.start);
-    const msg = !moved ? 'Ящики не сдвинулись.' : [!okA && 'Железный ящик не на плите.', !okB && 'Ящик с полюсами не на плите.'].filter(Boolean).join(' ');
-    return { ok: okA && okB, out, msg };
+  update(R, dt) {
+    if (G.cine || G.S.phase !== 'play') return;
+    const n = Math.ceil(dt / .01); for (let i = 0; i < n; i++) magStep(R, dt / n);
+    const [K, A, B] = R.objs, H = magHand();
+    if (R.key && !R.gateA) { R.gateA = true; R.stage = 2; G.refresh(); R.rec.key = R.pole; G.sfx.door(); G.shake(1, .2); G.toast(SP + ': ключ у тебя, решётка открыта. Ключ железный — его тянет любой полюс.', 7); }
+    if (R.stage === 2 && onPlate(A, MP1) && Math.hypot(A.vx, A.vy) < .3) { R.gateB = true; R.stage = 3; G.refresh(); G.sfx.door(); G.sfx.chime(); G.toast(SP + ': ящик на плите, решётка справа на защёлке. Теперь блок-магнит.', 7); }
+    if (R.stage === 3 && onPlate(B, MP2) && Math.hypot(B.vx, B.vy) < .3 && !R.solved) { R.rec.push = R.lastPush; G.solve(); }
+    // подсказки
+    if (R.stage === 1 && !R.on && H.x < 5.5 && H.y > 8.5) { R.pullT += dt; if (R.pullT > 3 && !R.said.k1) { R.said.k1 = 1; G.toast(SP + ': ключ железный, а у тебя магнит. F — включить перчатку.', 7); } }
+    const obj = R.stage === 2 ? A : R.stage === 3 ? B : null;
+    if (obj && R.on && obj.F > MF0 && Math.hypot(obj.vx, obj.vy) < .05) { R.stuck += dt; if (R.stuck > 2.5) { R.stuck = -10; const c = (R.said.st || 0) + 1; R.said.st = c; G.toast(SP + ': ' + (obj.kind === 'iron' ? ['Ящик упёрся. Он едет к тебе по прямой — встань с другой стороны.', 'Колонну надо обойти: сначала вниз, потом вправо, потом встань над плитой.'] : ['Блок упёрся. Обойди его и толкни под другим углом.', 'Толкай блок к стене, а потом вдоль стены — в угол.'])[Math.min(c, 2) - 1] + ' R — вернуть предметы на места.', 8); } } else if (R.stuck > 0) R.stuck = 0; else R.stuck = Math.min(0, R.stuck + dt);
+    if (R.stage === 3 && R.on && B.F > .2) {
+      const toward = (B.fx * (H.x - B.x) + B.fy * (H.y - B.y)) > 0;
+      if (!toward) { const near = Math.abs(H.x - (B.x - .35)) + Math.abs(H.y - B.y) < Math.abs(H.x - (B.x + .35)) + Math.abs(H.y - B.y) ? 'N' : 'S'; R.lastPush = { glove: R.pole, face: near }; }
+      if (toward) { R.pullT += dt; if (R.pullT > 2 && !R.said.m1) { R.said.m1 = 1; G.toast(SP + ': блок едет к тебе. А в угол не встать. Чтобы толкнуть, нужен тот же полюс, каким блок повёрнут к тебе.', 8); } }
+    }
+    if (R.on && obj && obj.F > .3 && Math.hypot(obj.vx, obj.vy) > .3) { R.humT = (R.humT || 0) - dt; if (R.humT <= 0) { R.humT = .45; G.sfx.hum(); } }
   },
-  hint: R => R.fails >= 3 ? SP + ': одноимённые полюса отталкиваются, разноимённые притягиваются. А железу всё равно — оно тянется к любому.' : R.fails >= 2 ? SP + ': посмотри, каким полюсом ящик повёрнут к магниту. Ящики тоже бывают упрямыми.' : '',
-  reset(R) { resetCrates(R.crates); },
-  update(R, dt) { easeCrates(R.crates, dt); },
+  miss: R => Math.floor(R.resets / 2),
   drawUnder(R) {
-    for (const c of R.crates) G.drawPlate(c.plate, c.ty, c.x === c.plate && (R.solved || (c.stopped && !R.sim)) || R.solved, 1);
-    for (const p of R.peds) if (p.mag) {
-      const crate = R.crates.find(c => c.peds.includes(p)), facing = Math.sign(crate.start - p.tx);
-      G.drawMagnetOn(p.tx, p.ty, p.mag, facing);
-      if (R.sim && !G.RM) { const y = p.ty * T + 8, x0 = C(p.tx), x1 = crate.fx * T + 8; for (let x = Math.min(x0, x1) + 8; x < Math.max(x0, x1) - 8; x += 4) if (((x + G.time * 40) | 0) % 8 < 4) box(x, y - 4 + Math.round(Math.sin(x * .3) * 2), 2, 1, '#c9a6ff'); }
+    G.drawPlate(9, 2, R.stage > 2, 1); G.drawPlate(22, 1, R.solved, 1);
+    // решётки: ключ проходит, ящик и герой — нет
+    for (const [tx, ty, v] of [[3, 9, 1], [3, 10, 1], [1, 11, 0], [2, 11, 0]]) { for (let k = 0; k < 4; k++) v ? box(tx * T + 6, ty * T + k * 4 + 1, 4, 2, '#7a7f92') : box(tx * T + k * 4 + 1, ty * T + 6, 2, 4, '#7a7f92'); v ? box(tx * T + 7, ty * T, 2, T, '#5a5f70') : box(tx * T, ty * T + 7, T, 2, '#5a5f70'); }
+    for (const [tx, ty, open, v] of [[6, 8, R.gateA, 0], [12, 4, R.gateB, 1]]) if (!open) for (let k = 1; k < T; k += 4) v ? box(tx * T + 3, ty * T + k, 10, 2, '#9aa3b8') : box(tx * T + k, ty * T + 1, 2, 14, '#9aa3b8');
+    // поле перчатки: круг досягаемости и линии к предметам
+    if (R.on && !R.solved) {
+      const H = magHand(), col = R.pole === 'N' ? '#ff6b5b' : '#5b9bff', hx = H.x * T, hy = H.y * T;
+      cx.globalAlpha = .25 + .1 * Math.sin(G.time * 5); cx.strokeStyle = col; cx.setLineDash([3, 4]); cx.beginPath(); cx.arc(hx, hy, MRANGE * T, 0, 6.28); cx.stroke(); cx.setLineDash([]); cx.globalAlpha = 1;
+      for (const o of R.objs) if (!o.gone && o.F > .08) { const out = (o.fx * (o.x - H.x) + o.fy * (o.y - H.y)) > 0; magArrow(hx, hy, o.x * T, o.y * T, out ? '#ffb0a0' : '#c9e0ff', out); }
     }
   },
-  objects: R => [...itemObjects(R), ...R.crates.map(c => [c.ty * T + 15, () => G.drawCrate(c.fx * T, c.ty * T, c.kind)])],
-  lights: R => [...R.peds.filter(p => p.mag).map(p => [C(p.tx), p.ty * T + 8, 26, 'rgba(176,124,255,.25)']), ...(R.solved ? R.crates.map(c => [C(c.plate), c.ty * T + 8, 36, 'rgba(176,124,255,.35)']) : [])],
+  drawOver(R) {
+    if (R.on) { const H = magHand(), col = R.pole === 'N' ? '#ff6b5b' : '#5b9bff'; box(Math.round(H.x * T) - 4, Math.round(H.y * T) - 16, 9, 7, '#140f1f'); G.txt(R.pole, Math.round(H.x * T) - 1, Math.round(H.y * T) - 15, col); }
+  },
+  objects: R => R.objs.filter(o => !o.gone).map(o => [o.y * T + 7, () => {
+    const px = o.x * T, py = o.y * T, hot = R.on && o.F > MF0;
+    if (o.kind === 'key') { G.drawShadow(px, py + 4, 6); box(Math.round(px) - 4, Math.round(py) - 2, 4, 4, '#140f1f'); box(Math.round(px) - 3, Math.round(py) - 1, 2, 2, '#f1c40f'); box(Math.round(px), Math.round(py), 5, 1, '#f1c40f'); box(Math.round(px) + 3, Math.round(py) + 1, 1, 2, '#f1c40f'); }
+    else G.drawCrate(px - 8, py - 8, o.kind);
+    if (hot) { cx.strokeStyle = 'rgba(255,255,255,.6)'; cx.strokeRect(Math.round(px) - 9.5, Math.round(py) - 9.5, 19, 19); }
+  }]),
+  lights: R => [...(R.on ? [[G.P.x, G.P.y - 6, 40, R.pole === 'N' ? 'rgba(255,90,80,.22)' : 'rgba(90,150,255,.22)']] : []), [MP1.x * T, MP1.y * T, 26, 'rgba(176,124,255,.25)'], [MP2.x * T, MP2.y * T, 26, 'rgba(176,124,255,.25)']],
+  life: 'Магниты держат дверцу холодильника, крутят электромоторы, а кран с электромагнитом поднимает железный лом — и отпускает, когда ток выключают.',
+  simple: 'В игре сила посчитана упрощённо и ограничена, а предметы не поворачиваются. Блок-магнит устроен как два полюса рядом, поэтому его сила слабеет с расстоянием быстрее, чем 1/d².',
   page(R) {
-    const [A, B] = R.crates, pa = A.peds.find(p => p.mag && Math.sign(p.tx - A.plate) < 0), lines = [];
-    if (pa) lines.push(`Железный ящик притянулся к полюсу ${pa.mag}: железо тянется к любому полюсу.`);
-    for (const p of B.peds) if (p.mag) { const face = p.tx < B.start ? 'N' : 'S'; lines.push(p.mag === face ? `К нижнему ящику ты повернул магнит полюсом ${p.mag}, у ящика с той стороны тоже ${face}. Одноимённые полюса оттолкнулись.` : `К нижнему ящику ты повернул магнит полюсом ${p.mag}, у ящика с той стороны ${face}. Разноимённые полюса притянулись.`); }
-    return `<h3>Закон 4. Магнит</h3><p>У магнита два полюса: северный <b>N</b> и южный <b>S</b>.</p><div class="fml">N ↔ S притягиваются · N ↔ N отталкиваются</div><p>Железо не магнит, поэтому его притягивает любой полюс.</p><div class="mine"><b>Что сделал ты:</b><br>${lines.join('<br>')}</div>`;
+    const p = R.rec.push;
+    return `<h3>Закон 4. Магнит</h3><p>У магнита два полюса: северный <b>N</b> и южный <b>S</b>. Одноимённые полюса отталкиваются, разноимённые притягиваются. Сила быстро слабеет с расстоянием.</p><div class="fml">N–S тянутся · N–N и S–S отталкиваются</div><p>Железо само не магнит: рядом с магнитом оно намагничивается и тянется к любому полюсу. Поэтому железо можно только притянуть, а магнит — и притянуть, и оттолкнуть.</p><div class="mine"><b>Что сделал ты:</b><br>Ключ притянул полюсом ${R.rec.key || 'N'} — железу всё равно, какой полюс.<br>Железный ящик провёл в обход колонны: он всегда ехал к тебе.<br>${p ? `Блок-магнит втолкнул в угол: перчатка ${p.glove}, блок смотрел на тебя полюсом ${p.face} — ${p.glove === p.face ? 'одноимённые оттолкнулись' : 'полюса разные, но толкнул другой полюс блока'}.` : 'Блок-магнит втолкнул в угол, оттолкнув его одноимённым полюсом.'}</div>`;
   }
 };
 
 /* =========================================================
-   Комната 4. Закон Ома
+   Комната 4. Закон Ома: ток управляет механизмами
    ========================================================= */
-// Пульт у мотора. Напряжение — сколько батареек в держателе (не больше, чем найдено), сопротивление — 2, 3 или 6 Ом.
-function consoleHTML(R) {
-  const have = R.n + (R.inv.battery || 0);
-  return `<h3>Пульт мотора</h3><p>Ток зависит от двух ручек. Подбери их и нажми «Запуск» (R).</p>`
-    + `<p class="q"><b>Напряжение U</b> · каждая батарейка даёт 1,5 В</p><div class="opts" style="align-items:center"><button data-p="u" data-v="-1" ${R.n ? '' : 'disabled'} aria-label="Меньше напряжения">−</button><span class="big">U = ${fmt(R.n * 1.5)} В</span><button data-p="u" data-v="1" ${R.n < Math.min(4, have) ? '' : 'disabled'} aria-label="Больше напряжения">+</button><span class="note">батареек в держателе: ${R.n}, найдено: ${found(R, 'battery')} из 4</span></div>`
-    + `<p class="q"><b>Сопротивление R</b></p><div class="opts">${RV.map((v, i) => `<button data-p="r" data-v="${i}" class="${R.ri === i ? 'sel' : ''}">${v} Ом</button>`).join('')}</div>`
-    + `<p class="note">Амперметр покажет ток после запуска.${have < 4 ? ' Чтобы поднять напряжение выше, найди ещё батарейки.' : ''}</p>`;
+// Один источник: 1–4 элемента по 1,5 В, реостат R = 1…12 Ом и переключатель «выкл / лампа / платформа / ворота».
+// Ток I = U / R считается сразу, механизмы откликаются в реальном времени, кнопка R не нужна.
+// Переключатель питает только один механизм — поэтому платформа и ворота не работают одновременно.
+// Сопротивление лампы и моторов считаем частью R. Скорость, нагрев и «тяжесть» — упрощённые игровые модели.
+const OSW = ['выкл', 'лампа', 'платформа', 'ворота'];
+const OPX = 10, OTOP = 4, OBOT = 8;            // платформа 2×2 клетки в колонках 10–11 ездит между рядами 8 и 4
+const ODOCK = 1.4;                             // клеток/с: быстрее — платформа бьётся о причал и отскакивает
+const OM = { plat: { start: .4, k: 2.2, hot: 1.6 }, gate: { start: 1.2, k: .5, hot: 2.6 }, lamp: { hot: 1.6 } };
+const OMAP = [TOP, F, F, F, ...Array.from({ length: 6 }, () => '#' + 'g'.repeat(22) + '#'), F, F, F, BOT];
+const ohmU = R => 1.5 * R.n;
+const ohmI = R => ohmU(R) / R.r;
+const OSWK = { lamp: 1, plat: 2, gate: 3 };
+const ohmFlow = (R, k) => R.sw === OSWK[k] && !(R.trip[k] > 0) ? ohmI(R) : 0;
+function oSay(R, key, text, n) { const c = (R.said[key] || 0) + 1; R.said[key] = c; if (n && c > n) return; G.toast(SP + ': ' + text, 7); }
+const oTip = (R, key, list) => { const c = R.said[key] || 0; R.said[key] = c + 1; G.toast(SP + ': ' + list[Math.min(c, list.length - 1)], 7); };
+const onPlat = R => { const P = G.P; return P.x > OPX * T + 1 && P.x < (OPX + 2) * T - 1 && P.y > R.py * T + 1 && P.y < (R.py + 2) * T + 2 && G.tile(Math.floor(P.x / T), Math.floor(P.y / T)) === 'g'; };
+function ohmHeat(R, k, I, hot, rate, dt, msg) {
+  if (R.trip[k] > 0) { R.trip[k] -= dt; R.heat[k] = Math.max(0, R.heat[k] - dt * .4); return; }
+  R.heat[k] = I > hot ? R.heat[k] + (I - hot) * rate * dt : Math.max(0, R.heat[k] - dt * .25);
+  if (R.heat[k] >= 1) { R.trip[k] = 3; R.spark = .9; R.sparkAt = k; G.sfx.zap(); G.shake(2, .25); if (k !== 'lamp') { R.fails++; R.allFails = (R.allFails || 0) + 1; } oTip(R, 'hot' + k, msg); }
 }
-function consolePick(R, p, v) {
-  if (p === 'u') { if (+v > 0 && R.inv.battery > 0 && R.n < 4) { R.n++; R.inv.battery--; } else if (+v < 0 && R.n > 0) { R.n--; R.inv.battery++; } }
-  if (p === 'r') R.ri = +v;
+function ohmUpdate(R, dt) {
+  const I = ohmI(R);
+  R.gI += ((R.sw ? I : 0) - R.gI) * Math.min(1, dt * 6);
+  if (R.spark > 0) R.spark = Math.max(0, R.spark - dt);
+  // лампа: яркость растёт с током, больше 1,6 А — перегорает
+  const Il = ohmFlow(R, 'lamp');
+  ohmHeat(R, 'lamp', Il, OM.lamp.hot, 1.2, dt, ['Лампа перегорела: ток слишком большой. Больше сопротивление — меньше ток.', 'Ток I = U / R. Подними R или убери батарейку — и новая лампа уцелеет.']);
+  R.lampB = R.trip.lamp > 0 ? 0 : Math.min(1, Il / 1.1);
+  if (R.stage === 1 && Il >= .5 && !(R.trip.lamp > 0)) { R.okT += dt; if (R.okT > 1.2) { R.stage = 2; R.rec.lamp = { I: Il, U: ohmU(R), R: R.r }; G.sfx.chime(); oSay(R, 'lit', 'Свет! Заметил? Меньше сопротивление — больше ток, лампа ярче. Теперь встань на платформу и переведи ток на неё.'); } }
+  // платформа: трогается от 0,4 А, скорость растёт с током, больше 1,6 А — мотор греется
+  const Ip = ohmFlow(R, 'plat'), carry = onPlat(R);
+  ohmHeat(R, 'plat', Ip, OM.plat.hot, .7, dt, ['Мотор платформы перегрелся: ток больше 1,6 А ему вреден. Остынет за 3 секунды.', 'Перегрев. Подними сопротивление: мотору хватит и 1 А.']);
+  const vt = Ip >= OM.plat.start ? OM.plat.k * (Ip - OM.plat.start) : 0;
+  R.pv = Ip > 0 ? R.pv + (vt - R.pv) * Math.min(1, dt * 2.5) : Math.max(0, R.pv - dt * 3);
+  if (R.sw === 2 && Ip > 0 && Ip < OM.plat.start) { R.stallP += dt; if (R.stallP > 3) { R.stallP = -6; oTip(R, 'stallP', ['Мотор гудит, но не тянет: ток слабый. Меньше сопротивление или больше батареек.']); } } else R.stallP = Math.min(R.stallP, 0) + (R.stallP < 0 ? dt : 0);
+  const y0 = R.py; R.py += R.pdir * R.pv * dt;
+  const end = R.pdir < 0 ? (R.py <= OTOP ? OTOP : null) : (R.py >= OBOT ? OBOT : null);
+  if (end != null) {
+    if (R.pv > ODOCK) {   // удар о причал: отскок, автомат на секунду выключает мотор
+      R.py = end - R.pdir * 1.2; R.pv = 0; R.trip.plat = 1; G.sfx.crash(); G.shake(3, .3); R.fails++; R.allFails = (R.allFails || 0) + 1;
+      oTip(R, 'bump', ['Удар! Платформа подъехала слишком быстро и отскочила.', 'Скорость мотора растёт с током. У причала уменьши ток: подними R.', 'Подходи к причалу с током около 1 А — и платформа встанет мягко.']);
+    } else {
+      R.py = end; R.pv = 0; R.pdir = -R.pdir; R.dock = end === OTOP ? 'top' : 'bot'; G.sfx.place();
+      if (end === OTOP && carry) { R.rec.dock = { I: Ip, U: ohmU(R), R: R.r }; if (R.stage < 3) { R.stage = 3; G.sfx.chime(); oSay(R, 'dock', 'Причалил! Ворота тяжелее платформы. Переведи ток на ворота.'); } }
+      else if (!carry) oSay(R, 'alone', 'Платформа уехала без тебя. Ничего: включи её снова — вернётся.', 2);
+    }
+  }
+  if (carry) G.P.y += (R.py - y0) * T;
+  if (Ip > 0 && R.pv > .1) { R.humT -= dt; if (R.humT <= 0) { R.humT = .35; G.sfx.hum(); } }
+  // ворота: тяжёлые, поднимаются от 1,2 А, больше 2,6 А — мотор греется; без тока сползают вниз
+  const Ig = ohmFlow(R, 'gate');
+  ohmHeat(R, 'gate', Ig, OM.gate.hot, .8, dt, ['Мотор ворот перегрелся: им хватает тока до 2,6 А. Чуть больше сопротивления.']);
+  if (!R.latched) {
+    if (Ig >= OM.gate.start) { R.gh = Math.min(1, R.gh + OM.gate.k * (Ig - 1.1) * dt); R.humT -= dt; if (R.humT <= 0) { R.humT = .3; G.sfx.hum(); } }
+    else R.gh = Math.max(0, R.gh - .12 * dt);
+    if (R.sw === 3 && Ig > 0 && Ig < OM.gate.start) { R.stallG += dt; if (R.stallG > 2.5) { R.stallG = -8; oTip(R, 'stallG', ['Ворота тяжелее платформы: их мотору нужен ток не меньше 1,2 А.', 'Сейчас ток меньше 1,2 А. Опусти сопротивление.']); } } else if (R.stallG > 0) R.stallG = 0; else R.stallG = Math.min(0, R.stallG + dt);
+    if (R.gh >= 1) { R.latched = true; R.rec.gate = { I: Ig, U: ohmU(R), R: R.r }; G.sfx.door(); G.shake(2, .3); oSay(R, 'gate', 'Ворота на защёлке. Путь свободен.'); }
+  }
+  if (R.latched && !R.solved && G.P.y < 4 * T) G.solve();
 }
-// амперметр в комнате: стрелка сразу показывает ток I = U / R, зелёная зона — 0,9–1,1 А
-function gauge(R) {
-  const x = 6 * T, y = 4 * T - 7, w = 46, cxp = x + 23, cyp = 4 * T + 12, I = R.gI || 0, ok = I >= .9 && I <= 1.1, hot = I > 1.1;
-  // шкала не линейная: зелёная зона 0,9–1,1 А занимает четверть дуги, чтобы её было хорошо видно
-  const f = v => v < .9 ? v / .9 * .38 : v <= 1.1 ? .38 + (v - .9) / .2 * .24 : .62 + Math.min(1, (v - 1.1) / .9) * .38, a = v => Math.PI + f(v) * Math.PI;
-  box(x + 1, y + 23, w - 1, 3, 'rgba(0,0,0,.35)'); box(x, y, w, 24, '#140f1f'); box(x + 1, y + 1, w - 2, 22, '#3f4558'); box(x + 1, y + 1, w - 2, 1, '#6a7188');
-  box(x + 3, y + 3, w - 6, 18, hot && !G.RM && (G.time * 8 | 0) % 2 ? '#5a1f1f' : '#f6efdc');
-  cx.lineCap = 'butt';
-  for (const [s0, s1, c] of [[0, .9, '#c94a3c'], [.9, 1.1, '#2fcf5c'], [1.1, 2, '#c94a3c']]) { cx.strokeStyle = c; cx.lineWidth = 4; cx.beginPath(); cx.arc(cxp, cyp, 13, a(s0), a(s1)); cx.stroke(); }
-  // стрелка
-  const na = a(I), nx = cxp + Math.cos(na) * 14, ny = cyp + Math.sin(na) * 14;
-  cx.strokeStyle = '#140f1f'; cx.lineWidth = 1.5; cx.beginPath(); cx.moveTo(cxp, cyp); cx.lineTo(nx, ny); cx.stroke(); cx.lineWidth = 1;
-  box(cxp - 2, cyp - 2, 4, 3, '#140f1f');
-  G.txt('A', x + 5, y + 15, '#6a7188');
-  // лампочка: зелёная — ток подходит, красная — слишком сильный
-  box(x + w - 9, y + 14, 5, 5, '#140f1f'); box(x + w - 8, y + 15, 3, 3, ok ? '#5fe08a' : hot ? '#ff6b5b' : '#6a4040');
+// туман: мастерская тёмная, пока не загорится лампа
+let oFog = null;
+function ohmFog(R) {
+  const a = R.stage === 1 ? .62 * (1 - R.lampB) : .22 * (1 - R.lampB); if (a < .02) return;
+  if (!oFog) { oFog = document.createElement('canvas'); oFog.width = 24 * T; oFog.height = 14 * T; }
+  const f = oFog.getContext('2d'); f.globalCompositeOperation = 'source-over'; f.clearRect(0, 0, oFog.width, oFog.height);
+  f.fillStyle = `rgba(3,1,8,${a.toFixed(3)})`; f.fillRect(0, 0, oFog.width, oFog.height); f.globalCompositeOperation = 'destination-out';
+  for (const [x, y, r] of [[G.P.x, G.P.y - 6, 52], [5 * T, 10.5 * T, 46], [14.8 * T, 10.4 * T, 34]]) { const g = f.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)'); f.fillStyle = g; f.fillRect(x - r, y - r, r * 2, r * 2); }
+  cx.drawImage(oFog, 0, 0);
+}
+function oWire(pts, I, col) {
+  const on = I > 0;
+  cx.strokeStyle = on ? col : '#4a3f2a'; cx.lineWidth = 2; cx.beginPath(); pts.forEach(([x, y], i) => i ? cx.lineTo(x * T, y * T) : cx.moveTo(x * T, y * T)); cx.stroke();
+  if (!on || G.RM) return;
+  const seg = []; let len = 0;
+  for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]) * T; seg.push(l); len += l; }
+  const gap = Math.max(5, 14 - I * 3);
+  for (let d = (G.time * (15 + I * 25)) % gap; d < len; d += gap) {
+    let s = d, i = 0; while (i < seg.length && s > seg[i]) { s -= seg[i]; i++; } if (i >= seg.length) break;
+    const a = pts[i], b = pts[i + 1], t = s / seg[i]; box(Math.round((a[0] + (b[0] - a[0]) * t) * T) - 1, Math.round((a[1] + (b[1] - a[1]) * t) * T) - 1, 2, 2, '#fff3a0');
+  }
+}
+const OW = { feed: [[3.5, 10.5], [7.5, 10.5]], lamp: [[8, 10.7], [18.5, 10.7], [18.5, 10.4]], plat: [[7.5, 10.1], [7.5, 3.6], [13.5, 3.6]], gate: [[7, 10.1], [7, 1.6], [8.4, 1.6]] };
+function heatBar(x, y, h) { if (h <= .02) return; box(x, y, 12, 3, '#140f1f'); box(x + 1, y + 1, Math.round(10 * Math.min(1, h)), 1, h > .6 ? '#ff6b5b' : '#f1a03c'); }
+function ohmDraw(R) {
+  const I = R.sw ? ohmI(R) : 0;
+  // рельсы в пропасти и трос
+  box(OPX * T + 2, 3 * T + 8, 1, 7 * T, '#4a4f60'); box((OPX + 2) * T - 3, 3 * T + 8, 1, 7 * T, '#4a4f60');
+  oWire(OW.feed, I, '#f1c40f'); oWire(OW.lamp, ohmFlow(R, 'lamp'), '#f1c40f'); oWire(OW.plat, ohmFlow(R, 'plat'), '#f1c40f'); oWire(OW.gate, ohmFlow(R, 'gate'), '#f1c40f');
+  const py = Math.round(R.py * T), px = OPX * T;
+  cx.strokeStyle = '#9aa3b8'; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(13 * T + 8, 3 * T + 10); cx.lineTo(px + 16, py + 2); cx.stroke();
+  // платформа
+  box(px, py, 32, 32, '#140f1f'); box(px + 1, py + 1, 30, 30, '#5c6274'); box(px + 1, py + 1, 30, 2, '#8a90a2');
+  for (let k = 0; k < 4; k++) box(px + 3 + k * 7, py + 27, 4, 2, '#f1c40f');
+  [[3, 3], [27, 3]].forEach(([a, b]) => box(px + a, py + b, 2, 2, '#f1c40f'));
+  // мотор платформы на верхнем берегу
+  const pm = [13 * T + 8, 3 * T + 6], spin = G.RM ? 0 : (R.spin.plat += 0);
+  box(pm[0] - 7, pm[1] - 6, 14, 12, '#140f1f'); box(pm[0] - 6, pm[1] - 5, 12, 10, R.trip.plat > 0 ? '#5a1f1f' : '#4d5366');
+  for (let k = 0; k < 4; k++) { const a = R.spin.plat + k * Math.PI / 2; box(Math.round(pm[0] + Math.cos(a) * 3) - 1, Math.round(pm[1] + Math.sin(a) * 3) - 1, 2, 2, '#c7ccd8'); }
+  heatBar(pm[0] - 6, pm[1] - 10, R.heat.plat);
+  // мотор ворот
+  const gm = [8.5 * T, 1.5 * T];
+  box(gm[0] - 7, gm[1] - 6, 14, 12, '#140f1f'); box(gm[0] - 6, gm[1] - 5, 12, 10, R.trip.gate > 0 ? '#5a1f1f' : '#4d5366');
+  for (let k = 0; k < 4; k++) { const a = R.spin.gate + k * Math.PI / 2; box(Math.round(gm[0] + Math.cos(a) * 3) - 1, Math.round(gm[1] + Math.sin(a) * 3) - 1, 2, 2, '#c7ccd8'); }
+  heatBar(gm[0] - 6, gm[1] + 7, R.heat.gate);
+  // ворота: решётка поднимается вместе с R.gh
+  if (!R.solved) { const x0 = 10 * T, lift = Math.round(R.gh * 14); cx.save(); cx.beginPath(); cx.rect(x0, 2, 32, 15); cx.clip(); for (let x = x0 + 2; x < x0 + 32; x += 5) box(x, 2 - lift, 2, 15, '#7a7f92'); box(x0, 8 - lift, 32, 2, '#7a7f92'); cx.restore(); }
+  // батарея: 4 элемента, горят вставленные
+  const hx = 3 * T, hy = 10 * T;
+  box(hx + 1, hy + 2, 14, 12, '#140f1f'); box(hx + 2, hy + 3, 12, 10, '#2b2f3d');
+  for (let k = 0; k < 4; k++) box(hx + 3 + k * 3, hy + 5, 2, 6, k < R.n ? '#f1c40f' : '#1a1c2c');
+  // реостат: ползунок показывает сопротивление
+  const rx = 5 * T, ry = 10 * T;
+  box(rx + 1, ry + 2, 14, 12, '#140f1f'); box(rx + 2, ry + 3, 12, 10, '#3b2f28');
+  cx.strokeStyle = '#c9a26a'; cx.beginPath(); cx.moveTo(rx + 3, ry + 10); for (let k = 0; k < 6; k++) cx.lineTo(rx + 4 + k * 2, ry + (k % 2 ? 11 : 8)); cx.stroke();
+  box(rx + 3 + Math.round((R.r - 1) / 11 * 9), ry + 4, 2, 4, '#f1c40f');
+  // переключатель: 4 положения
+  const sx = 7 * T + 8, sy = 10 * T + 9;
+  box(sx - 7, sy - 7, 14, 12, '#140f1f'); box(sx - 6, sy - 6, 12, 10, '#3f4558');
+  const pos = [[-4, 2], [-2, -3], [2, -3], [4, 2]], cols = ['#6a4040', '#fff3a0', '#7fe0ff', '#f1c40f'];
+  pos.forEach(([a, b], i) => box(sx + a - 1, sy + b - 1, 2, 2, i === R.sw ? cols[i] : '#1a1c2c'));
+  cx.strokeStyle = '#e8e8f0'; cx.beginPath(); cx.moveTo(sx, sy + 3); cx.lineTo(sx + pos[R.sw][0], sy + pos[R.sw][1]); cx.stroke();
+  // амперметр: шкала 0–3 А, отметки — где трогаются и где греются механизмы
+  const ax = 14 * T - 4, ay = 10 * T - 4, aw = 46, acx = ax + 23, acy = ay + 21, ang = v => Math.PI + Math.min(3, v) / 3 * Math.PI;
+  box(ax, ay, aw, 26, '#140f1f'); box(ax + 1, ay + 1, aw - 2, 24, '#3f4558'); box(ax + 3, ay + 3, aw - 6, 20, '#f6efdc');
+  cx.lineWidth = 1; cx.strokeStyle = '#8a8070'; cx.beginPath(); cx.arc(acx, acy, 15, Math.PI, 2 * Math.PI); cx.stroke();
+  for (const [v, c] of [[.4, '#3a8fd1'], [1.2, '#c99a10'], [1.6, '#c94a3c'], [2.6, '#c94a3c']]) { const a = ang(v); cx.strokeStyle = c; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(acx + Math.cos(a) * 12, acy + Math.sin(a) * 12); cx.lineTo(acx + Math.cos(a) * 17, acy + Math.sin(a) * 17); cx.stroke(); }
+  const na = ang(R.gI); cx.strokeStyle = '#140f1f'; cx.lineWidth = 1.5; cx.beginPath(); cx.moveTo(acx, acy); cx.lineTo(acx + Math.cos(na) * 15, acy + Math.sin(na) * 15); cx.stroke(); cx.lineWidth = 1;
+  G.txt('A', ax + 5, ay + 16, '#6a7188');
+  // лампа
+  const lx = 18 * T + 8, ly = 10 * T + 4, b = R.lampB;
+  box(lx - 1, ly + 2, 2, 10, '#4a4f60'); box(lx - 4, ly - 4, 8, 7, '#140f1f');
+  box(lx - 3, ly - 3, 6, 5, R.trip.lamp > 0 ? '#3a3040' : b > .05 ? `rgb(${Math.round(120 + 135 * b)},${Math.round(100 + 140 * b)},${Math.round(60 + 100 * b)})` : '#4a4250');
+  heatBar(lx - 6, ly - 9, R.heat.lamp);
 }
 const R4 = {
   law: 'ohm', title: 'Комната 5. Тёмная мастерская', formula: 'I = U / R',
-  life: 'Поэтому в фонарике батарейки ставят последовательно: напряжение складывается, и ток растёт. А предохранитель перегорает, если ток слишком большой.',
-  simple: 'В игре батарейки идеальные: у них нет своего сопротивления, и они не садятся. Провода тоже без сопротивления.',
-  quick: R => [
-    { v: `батарейки: ${R.n} · U = ${fmt(R.n * 1.5)} В${R.inv.battery ? '' : R.n < 4 ? ' (найди ещё)' : ''}`, step: d => consolePick(R, 'u', Math.sign(d)) },
-    { v: `сопротивление: R = ${RV[R.ri]} Ом`, step: d => consolePick(R, 'r', Math.max(0, Math.min(2, R.ri + Math.sign(d)))) }],
+  keys: '<kbd>Shift</kbd> бег · <kbd>Z</kbd><kbd>X</kbd> крутить ручку · <kbd>C</kbd> следующая ручка · <kbd>Tab</kbd> учебник · <kbd>M</kbd> музыка',
   guess: { q: 'В цепь вставили больше батареек, сопротивление то же. Ток станет…', opts: ['больше', 'меньше', 'таким же'], r: 0, why: 'Больше батареек — больше напряжение U, а ток I = U / R растёт вместе с ним.' },
-  props: [['shelf', 7, 0], ['gearsign', 13, 0], ['shelf', 19, 0], ['crate', 22, 4], ['crate', 22, 5], ['bench', 17, 6], ['bench', 18, 6], ['gears', 9, 6], ['comp', 21, 7], ['rope', 4, 9], ['lamp', 8, 11], ['lamp', 16, 11], ['barrel', 1, 12], ['scrap', 19, 12]],
+  props: [['shelf', 13, 0], ['shelf', 19, 0], ['crate', 22, 1], ['crate', 22, 2], ['gears', 19, 2], ['barrel', 1, 1], ['bench', 20, 12], ['comp', 22, 10], ['barrel', 1, 12], ['scrap', 12, 12]],
   scroll: [22, 12, 'Георг Ом открыл свой закон в 1827 году, и сначала учёные ему не поверили. Теперь в его честь названа единица сопротивления — ом.'],
-  map: [TOP, F, PIT, PIT, "#M..K..................#", F, F, F, "#.....H.......R........#", F, PIL, F, F, BOT],
-  start: [11, 12],
-  intro: [[SP, 'Платформу через пропасть двигает мотор. Собери батарейки: F — вставить в держатель, E — вынуть.'], [SP, 'Рядом с мотором стоит пульт. На нём меняют напряжение и сопротивление. Слабый ток мотор не сдвинет, а сильный сожжёт предохранитель.']],
-  init: () => ({ items: [item('battery', 3, 11), item('battery', 20, 5), item('battery', 12, 12), item('battery', 21, 11)], inv: { battery: 0 }, n: 0, ri: 1, plat: 1, flow: 0, spark: 0, lastI: null, c: null, gI: 0 }),
-  // сценка: мотор пытается завестись от слишком сильного тока — предохранитель сгорает
+  map: OMAP,
+  start: [5, 12],
+  intro: [[SP, 'Тёмная мастерская. Одна батарея на всё: лампу, платформу и ворота. Переключатель выбирает, куда пойдёт ток.']],
+  init: () => ({ n: 4, r: 6, sw: 0, stage: 1, okT: 0, lampB: 0, py: OBOT, pv: 0, pdir: -1, dock: 'bot', gh: 0, latched: false, heat: { lamp: 0, plat: 0, gate: 0 }, trip: { lamp: 0, plat: 0, gate: 0 }, spin: { plat: 0, gate: 0 }, spark: 0, sparkAt: 'lamp', gI: 0, humT: 0, stallP: 0, stallG: 0, said: {}, rec: {} }),
   scene: () => [
-    { d: .7, focus: [2 * T, 4 * T, 70] },
-    { d: 1.3, act: R => { R.flow = 3; R.gI = 2; G.sfx.hum(); }, upd: (R, k) => { if (k > .45 && !R.boom) { R.boom = 1; R.spark = .9; G.sfx.zap(); R.flow = 0; } }, focus: [8 * T, 6.5 * T, 150] },
-    { say: 'Мотор пытался. Предохранитель — нет. Кто-то до тебя поставил слишком много батареек.', act: R => { R.flow = 0; } },
-    { say: 'Собери батарейки и вставь в держатель (F). На пульте рядом с мотором меняют напряжение и сопротивление. Стрелка амперметра должна встать в зелёную зону. Запуск — R.', focus: [6.5 * T, 4 * T + 4, 60] }
+    { d: .7, focus: [12 * T, 6 * T, 200] },
+    { say: 'Тёмная мастерская. Платформа застряла внизу, ворота наверху закрыты, провода мертвы.', focus: [11 * T, 5 * T, 120] },
+    { say: 'Одна батарея на всё. Переключатель решает, куда пойдёт ток: лампа, платформа или ворота. Сопротивление меняется реостатом.', focus: [5.5 * T, 10.5 * T, 50] }
   ],
-  goal: R => `Подгони платформу к двери. Батареек найдено: ${found(R, 'battery')} из 4.`,
-  invText: R => `Батарейки в сумке: ${R.inv.battery || 0}`,
-  passable: R => R.solved,
-  solidAt: (R, tx, ty) => ty === 4 && tx >= 6 && tx <= 8,
+  goal: R => R.solved ? 'Ворота открыты — иди к ним.' : R.stage === 1 ? 'Включи свет: переведи ток на лампу. C — выбрать ручку, Z / X — менять. Лампа не любит слишком сильный ток.'
+    : R.stage === 2 ? 'Встань на платформу и переведи ток на неё. Подведи её к верхнему берегу мягко: на большой скорости она отскочит.'
+    : R.latched ? 'Ворота открыты. Поднимись к ним.' : 'Переведи ток на ворота и подними их. Воротам нужен ток сильнее, чем платформе.',
+  quick: R => {
+    const I = ohmI(R), tail = R.sw ? ` · I = ${fmt(I)} А` : ' · ток выключен';
+    return [
+      { v: `переключатель: ${OSW[R.sw]}${tail}`, step: d => { R.sw = Math.max(0, Math.min(3, R.sw + Math.sign(d))); } },
+      { v: `реостат: R = ${R.r} Ом${tail}`, step: d => { R.r = Math.max(1, Math.min(12, R.r + Math.sign(d))); } },
+      { v: `батарея: ${R.n} × 1,5 В = ${fmt(ohmU(R))} В${tail}`, step: d => { R.n = Math.max(1, Math.min(4, R.n + Math.sign(d))); } }];
+  },
+  liveQuick: true,
+  invText: R => R.sw ? `Ток I = U / R = ${fmt(ohmU(R))} / ${R.r} = ${fmt(ohmI(R))} А → ${OSW[R.sw]}` : 'Переключатель выключен',
+  passable: (R, c, tx, ty) => c === 'g' && tx >= OPX && tx < OPX + 2 && Math.min(ty + 1, R.py + 2) - Math.max(ty, R.py) >= .5,
+  solidAt: (R, tx, ty) => ty === 10 && (tx === 3 || tx === 5 || tx === 7 || tx === 14 || tx === 15 || tx === 18) || ty === 3 && tx === 13 || ty === 1 && tx === 8,
   targets(R) {
     if (R.solved) return [];
-    const L = itemTargets(R);
-    const h = { x: C(6), y: 8 * T + 8, r: 24 };
-    if (R.inv.battery > 0 && R.n < 4) L.push({ ...h, key: 'F', label: 'вставить батарейку', act() { R.n++; R.inv.battery--; G.sfx.place(); } });
-    if (R.n > 0) L.push({ ...h, label: 'вынуть батарейку', act() { R.n--; R.inv.battery++; G.sfx.pick(); } });
-    L.push({ x: C(14), y: 8 * T + 8, r: 24, label: `переключить сопротивление (сейчас ${RV[R.ri]} Ом)`, act() { R.ri = (R.ri + 1) % RV.length; G.sfx.blip(); } });
-    L.push({ x: C(4), y: 4 * T + 6, r: 26, label: 'открыть пульт: напряжение и сопротивление', act() { G.panel(() => consoleHTML(R), (p, v) => consolePick(R, p, v)); } });
-    return L;
+    const near = (x, y) => ({ x: x * T + 8, y: y * T + 8, r: 24 });
+    return [
+      { ...near(7, 10), label: `переключатель: ${OSW[(R.sw + 1) % 4]}`, act() { R.sw = (R.sw + 1) % 4; G.sfx.blip(); G.refresh(); } },
+      { ...near(5, 10), label: `реостат: больше R (${Math.min(12, R.r + 1)} Ом)`, act() { R.r = Math.min(12, R.r + 1); G.sfx.blip(); G.refresh(); } },
+      { ...near(5, 10), key: 'F', label: `реостат: меньше R (${Math.max(1, R.r - 1)} Ом)`, act() { R.r = Math.max(1, R.r - 1); G.sfx.blip(); G.refresh(); } },
+      { ...near(3, 10), label: `батарея: ${R.n < 4 ? 'вставить элемент' : 'все 4 элемента на месте'}`, act() { R.n = Math.min(4, R.n + 1); G.sfx.place(); G.refresh(); } },
+      { ...near(3, 10), key: 'F', label: 'батарея: вынуть элемент', act() { R.n = Math.max(1, R.n - 1); G.sfx.pick(); G.refresh(); } }];
   },
-  tags: R => R.solved || R.sim ? [] : [{ x: 9 * T + 2, y: 4 * T + 7, text: '← Пульт (E) и амперметр: нужна зелёная зона', side: true }],
-  controls: R => `<div class="grp"><p class="q">Приборы</p><p style="margin:0">Батарейки: ${R.n} × 1,5 В = <b>${fmt(R.n * 1.5)} В</b><br>Сопротивление: <b>${RV[R.ri]} Ом</b><br>Амперметр после запуска: <b>${R.lastI == null ? '—' : fmt(R.lastI) + ' А'}</b></p><p class="note">Напряжение и сопротивление меняются на пульте рядом с мотором: подойди и нажми E.</p></div>`,
-  run(R) { if (!R.n) return 'Вставь батарейки в держатель.'; const I = 1.5 * R.n / RV[R.ri]; R.lastI = I; R.c = newCirc(I); return true; },
-  simUpdate(R, dt) {
-    if (!updCirc(R, R.c, dt)) return null;
-    const out = R.c.out;
-    return { ok: out === 1, out, msg: ['Мало тока: мотор не тянет платформу.', '', 'Слишком сильный ток: предохранитель сгорел.'][out] };
+  tags: R => {
+    if (R.solved) return [];
+    const st = R.sw === 2 ? (R.trip.plat > 0 ? 'перегрев!' : ohmFlow(R, 'plat') < OM.plat.start ? 'не тянет' : R.pv > ODOCK ? 'быстро!' : 'едет') : R.sw === 3 ? (R.trip.gate > 0 ? 'перегрев!' : ohmFlow(R, 'gate') < OM.gate.start ? 'не тянет' : 'поднимает') : '';
+    const t = [{ x: 7.5 * T, y: 9.6 * T, text: `переключатель: ${OSW[R.sw]}` }, { x: 14.8 * T, y: 9.4 * T, text: R.sw ? `I = ${fmt(ohmI(R))} А` : 'I = 0' }];
+    if (R.sw === 2) t.push({ x: 13.5 * T, y: 2.4 * T, text: `мотор платформы: ${st}` });
+    if (R.sw === 3) t.push({ x: 8.5 * T, y: 3 * T, text: `мотор ворот: ${st}`, below: true });
+    return t;
   },
-  hint: R => R.fails >= 3 ? SP + ': мотору нужен ток около 1 ампера. Стрелка в зелёном — и вперёд.' : R.fails >= 2 ? SP + ': больше батареек — ток сильнее, больше сопротивление — слабее. Амперметр не врёт, в отличие от некоторых.' : '',
-  reset(R) { R.plat = 1; R.flow = 0; },
-  update(R, dt) { if (R.spark > 0) R.spark = Math.max(0, R.spark - dt); if (!G.cine) R.gI += ((R.n ? 1.5 * R.n / RV[R.ri] : 0) - R.gI) * Math.min(1, dt * 5); },
-  drawUnder(R) { circuitDraw(R); const x = 4 * T; G.txt('U', x + 3, 4 * T, '#7dff9a'); G.txt('R', x + 9, 4 * T, '#7dff9a'); gauge(R); },
-  drawOver: sparkDraw,
-  objects: itemObjects,
-  lights: circuitLights,
+  controls: R => `<div class="grp"><p class="q">Пульт мастерской</p><p class="note">Три ручки: переключатель (куда идёт ток), реостат R и батарея U. Меняй их клавишами Z / X, C — следующая ручка. Ток I = U / R сразу видно на амперметре.</p><p class="note">Отметки на амперметре: синяя — платформа трогается (0,4 А), жёлтая — ворота поднимаются (1,2 А), красные — перегрев платформы и лампы (1,6 А) и ворот (2,6 А).</p></div>`,
+  update(R, dt) {
+    if (G.cine || R.solved && R.latched && G.S.phase !== 'play') return;
+    ohmUpdate(R, dt);
+    R.spin.plat += (ohmFlow(R, 'plat') >= OM.plat.start ? R.pv * 4 : 0) * dt; R.spin.gate += (ohmFlow(R, 'gate') >= OM.gate.start && !R.latched ? ohmFlow(R, 'gate') * 4 : 0) * dt;
+  },
+  miss: R => Math.floor(R.fails / 2),
+  drawUnder: ohmDraw,
+  drawOver(R) {
+    if (R.spark > 0) { const [x, y] = { lamp: [18.5, 10.2], plat: [13.5, 3.4], gate: [8.5, 1.5] }[R.sparkAt] || [18.5, 10.2]; for (let k = 0; k < 14; k++) { const a = Math.random() * 6.28, r = Math.random() * 12; box(Math.round(x * T + Math.cos(a) * r), Math.round(y * T + Math.sin(a) * r), 1, 1, Math.random() > .5 ? '#fff3a0' : '#ffb347'); } }
+    ohmFog(R);
+  },
+  objects: () => [],
+  lights: R => { const L = []; if (R.lampB > .05) L.push([18.5 * T, 10.2 * T, 40 + 120 * R.lampB, `rgba(255,220,140,${(.15 + .3 * R.lampB).toFixed(3)})`]); const I = R.sw ? ohmI(R) : 0; if (I > 0) L.push([7.5 * T, 10.5 * T, 30 + 20 * Math.min(2, I), 'rgba(241,196,15,.18)']); if (R.spark > 0) L.push([13.5 * T, 3.4 * T, 40, `rgba(255,200,120,${(R.spark * .5).toFixed(3)})`]); return L; },
+  life: 'Поэтому в фонарике батарейки ставят одну за другой: напряжение складывается, и ток растёт. Предохранитель и автомат в щитке отключают ток, если он слишком большой. А регулятором сопротивления — реостатом — раньше меняли скорость трамваев.',
+  simple: 'В игре батарея и провода идеальные, а сопротивление лампы и моторов уже входит в R. Скорость мотора, нагрев и «тяжесть» ворот — упрощённые игровые модели: в настоящем моторе ток зависит ещё и от того, как быстро он крутится.',
   page(R) {
-    const U = R.n * 1.5, Rr = RV[R.ri];
-    return `<h3>Закон 5. Закон Ома</h3><p>Ток в цепи растёт вместе с напряжением и падает, когда растёт сопротивление.</p><div class="fml">I = U / R</div><div class="mine"><b>Что сделал ты:</b> ${R.n} батарейки дали U = ${fmt(U)} В, сопротивление R = ${Rr} Ом. Ток I = ${fmt(U)} / ${Rr} = ${fmt(U / Rr)} А — как раз столько, сколько нужно мотору.</div>`;
+    const r = R.rec, s = x => x ? `I = ${fmt(x.U)} / ${x.R} = ${fmt(x.I)} А` : '—';
+    return `<h3>Закон 5. Закон Ома</h3><p>Ток в цепи растёт вместе с напряжением и падает, когда растёт сопротивление.</p><div class="fml">I = U / R</div><p><b>U</b> — напряжение в вольтах (один элемент батареи — 1,5 В), <b>R</b> — сопротивление в омах, <b>I</b> — сила тока в амперах. От одного источника разные механизмы требуют разного тока.</p><div class="mine"><b>Что сделал ты:</b><br>Лампа загорелась: ${s(r.lamp)}.<br>Платформа мягко причалила: ${s(r.dock)} — при большом токе она едет быстро и бьётся о причал.<br>Ворота поднялись: ${s(r.gate)} — им нужно не меньше 1,2 А.</div>`;
   }
 };
 
