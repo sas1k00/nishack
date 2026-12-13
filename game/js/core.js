@@ -629,6 +629,7 @@ G.render = () => {
 
 /* ---------- окна, диалоги, подсказки ---------- */
 const md = $('modal');
+new MutationObserver(() => document.body.classList.toggle('modal-on', md.classList.contains('on'))).observe(md, { attributes: true, attributeFilter: ['class'] });
 G.closeUI = () => { G.ui = null; md.className = ''; md.innerHTML = ''; md.onclick = null; };
 G.dialog = (lines, done) => { G.ui = { t: 'dlg', lines, i: 0, done }; showLine(); };
 function showLine() {

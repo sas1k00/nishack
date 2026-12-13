@@ -78,6 +78,9 @@ table.res td,table.res th{border-bottom:2px solid var(--line);padding:8px;text-a
 .box.cut .say{min-height:3.8em}
 .skip{position:absolute;top:10px;right:12px;min-height:34px;font-size:8px;padding:0 10px}
 .incut .hudbot,.incut #bookBtn,.incut #toast{display:none}
+/* пока открыто окно, кнопки музыки и экрана остаются над ним и нажимаются */
+.modal-on .hudtop{z-index:21}
+.modal-on #goalBar,.modal-on #bookBtn{visibility:hidden}
 .incine .hudbot,.incine #bookBtn,.incine #toast,.incine #goalBar,.incine #tags,.incine .pad{display:none!important}
 #modal.cine{background:none}
 #modal.cine .box{margin-bottom:28px}
