@@ -193,9 +193,13 @@ const R1 = {
     if (M !== R.lastM) { if (!R.lock) { G.sfx.creak(); G.shake(M > R.lastM ? 1 : .5, .12); } R.lastM = M; }
     if (up && !R.up) G.sfx.rise();
     R.up = up;
+    // все гири на бревне, а момента не хватает — мост перевешивает и проваливается вниз
+    const sink = !up && R.carry < 0 && R.w.every(w => w.slot);
+    if (sink && !R.sink && !R.lock) { R.sink = true; R.sinks = (R.sinks || 0) + 1; G.sfx.crash(); G.shake(3, .4); G.toast(SP + ': мост перевесил и провалился! Гирям не хватает «вес × плечо». Переставь их подальше от опоры.', 6); }
+    if (!sink) R.sink = false;
     if (!R.lock) {
-      R.ang += ((up ? 1 : -1 + 1.1 * M / NEED) - R.ang) * Math.min(1, dt * 4);
-      R.lift += ((up ? 1 : .5 * M / NEED) - R.lift) * Math.min(1, dt * 1.6);
+      R.ang += ((up ? 1 : sink ? -1 : -1 + 1.1 * M / NEED) - R.ang) * Math.min(1, dt * 4);
+      R.lift += ((up ? 1 : sink ? -1 : .5 * M / NEED) - R.lift) * Math.min(1, dt * (sink ? 2.5 : 1.6));
     }
     if (up && R.lift > .95 && !R.solved) G.solve();
     if (!R.solved && R.w.every(w => w.slot) && !up) {
@@ -206,11 +210,16 @@ const R1 = {
   },
   drawUnder(R) {
     // мост
-    const bdy = Math.round((1 - R.lift) * 5);
-    cx.save(); cx.globalAlpha = .18 + .82 * R.lift;
+    // мост: поднимается из пропасти (lift до 1) или проваливается в глубину (lift до −1: уменьшается и темнеет)
+    const sk = Math.max(0, -R.lift), bdy = R.lift >= 0 ? Math.round((1 - R.lift) * 5) : 5;
+    cx.save(); cx.globalAlpha = R.lift >= 0 ? .18 + .82 * R.lift : .55;
+    cx.beginPath(); cx.rect(10 * T, 2 * T, 2 * T, 2 * T); cx.clip();
+    if (sk) { const sc = 1 - sk * .55; cx.translate(11 * T, 3 * T); cx.scale(sc, sc); cx.translate(-11 * T, -3 * T); }
     for (let ty = 2; ty <= 3; ty++) for (let tx = 10; tx <= 11; tx++) { const x = tx * T, y = ty * T + bdy; box(x, y, T, T, '#6e4a25'); box(x + 1, y, T - 2, T, '#a0703f'); for (let k = 3; k < T; k += 4) box(x, y + k, T, 1, '#6e4a25'); }
     box(10 * T, 2 * T, 1, 2 * T, '#4a2e14'); box(12 * T - 1, 2 * T, 1, 2 * T, '#4a2e14');
+    if (sk) { cx.globalAlpha = 1; box(10 * T, 2 * T, 2 * T, 2 * T, `rgba(7,4,13,${(sk * .6).toFixed(3)})`); }
     cx.restore();
+    if (R.sink && !G.RM && Math.random() < .3) G.burst(10 * T + Math.random() * 2 * T, 2 * T + 2, 1, ['#8a7a9c', '#6c3aa8'], 10, 40);
     // бревно рычага, наклонённое по моменту сил
     const by = LBY, px = LPX;
     cx.save(); cx.translate(px, by + 3); cx.rotate(Math.atan(-R.ang * .075));
@@ -536,14 +545,20 @@ function consolePick(R, p, v) {
 }
 // амперметр в комнате: стрелка сразу показывает ток I = U / R, зелёная зона — 0,9–1,1 А
 function gauge(R) {
-  const x = 6 * T, y = 4 * T - 6, cxp = 7 * T, cyp = 4 * T + 10, I = R.gI || 0, hot = I > 1.1;
-  box(x + 1, y + 20, 31, 3, 'rgba(0,0,0,.35)'); box(x, y, 32, 21, '#140f1f'); box(x + 1, y + 1, 30, 19, '#3f4558'); box(x + 1, y + 1, 30, 1, '#6a7188');
-  box(x + 3, y + 3, 26, 15, hot && !G.RM && (G.time * 8 | 0) % 2 ? '#3a1414' : '#efe6d0');
-  const a = v => Math.PI + Math.min(2, v) / 2 * Math.PI;
-  cx.lineWidth = 3;
-  for (const [f, t, c] of [[0, .9, '#c0392b'], [.9, 1.1, '#3fae5a'], [1.1, 2, '#c0392b']]) { cx.strokeStyle = c; cx.beginPath(); cx.arc(cxp, cyp, 10, a(f), a(t)); cx.stroke(); }
-  cx.lineWidth = 1; cx.strokeStyle = '#140f1f'; cx.beginPath(); cx.moveTo(cxp, cyp); cx.lineTo(cxp + Math.cos(a(I)) * 11, cyp + Math.sin(a(I)) * 11); cx.stroke();
-  box(cxp - 1, cyp - 1, 3, 3, '#140f1f'); G.txt('A', x + 4, y + 13, '#140f1f');
+  const x = 6 * T, y = 4 * T - 7, w = 46, cxp = x + 23, cyp = 4 * T + 12, I = R.gI || 0, ok = I >= .9 && I <= 1.1, hot = I > 1.1;
+  // шкала не линейная: зелёная зона 0,9–1,1 А занимает четверть дуги, чтобы её было хорошо видно
+  const f = v => v < .9 ? v / .9 * .38 : v <= 1.1 ? .38 + (v - .9) / .2 * .24 : .62 + Math.min(1, (v - 1.1) / .9) * .38, a = v => Math.PI + f(v) * Math.PI;
+  box(x + 1, y + 23, w - 1, 3, 'rgba(0,0,0,.35)'); box(x, y, w, 24, '#140f1f'); box(x + 1, y + 1, w - 2, 22, '#3f4558'); box(x + 1, y + 1, w - 2, 1, '#6a7188');
+  box(x + 3, y + 3, w - 6, 18, hot && !G.RM && (G.time * 8 | 0) % 2 ? '#5a1f1f' : '#f6efdc');
+  cx.lineCap = 'butt';
+  for (const [s0, s1, c] of [[0, .9, '#c94a3c'], [.9, 1.1, '#2fcf5c'], [1.1, 2, '#c94a3c']]) { cx.strokeStyle = c; cx.lineWidth = 4; cx.beginPath(); cx.arc(cxp, cyp, 13, a(s0), a(s1)); cx.stroke(); }
+  // стрелка
+  const na = a(I), nx = cxp + Math.cos(na) * 14, ny = cyp + Math.sin(na) * 14;
+  cx.strokeStyle = '#140f1f'; cx.lineWidth = 1.5; cx.beginPath(); cx.moveTo(cxp, cyp); cx.lineTo(nx, ny); cx.stroke(); cx.lineWidth = 1;
+  box(cxp - 2, cyp - 2, 4, 3, '#140f1f');
+  G.txt('A', x + 5, y + 15, '#6a7188');
+  // лампочка: зелёная — ток подходит, красная — слишком сильный
+  box(x + w - 9, y + 14, 5, 5, '#140f1f'); box(x + w - 8, y + 15, 3, 3, ok ? '#5fe08a' : hot ? '#ff6b5b' : '#6a4040');
 }
 const R4 = {
   law: 'ohm', title: 'Комната 5. Тёмная мастерская', formula: 'I = U / R',
@@ -564,7 +579,7 @@ const R4 = {
   goal: R => `Подгони платформу к двери. Батареек найдено: ${found(R, 'battery')} из 4.`,
   invText: R => `Батарейки в сумке: ${R.inv.battery || 0}`,
   passable: R => R.solved,
-  solidAt: (R, tx, ty) => ty === 4 && (tx === 6 || tx === 7),
+  solidAt: (R, tx, ty) => ty === 4 && tx >= 6 && tx <= 8,
   targets(R) {
     if (R.solved) return [];
     const L = itemTargets(R);
@@ -575,7 +590,7 @@ const R4 = {
     L.push({ x: C(4), y: 4 * T + 6, r: 26, label: 'открыть пульт: напряжение и сопротивление', act() { G.panel(() => consoleHTML(R), (p, v) => consolePick(R, p, v)); } });
     return L;
   },
-  tags: R => R.solved || R.sim ? [] : [{ x: 8 * T + 2, y: 4 * T + 7, text: '← Пульт (E) и амперметр: нужна зелёная зона', side: true }],
+  tags: R => R.solved || R.sim ? [] : [{ x: 9 * T + 2, y: 4 * T + 7, text: '← Пульт (E) и амперметр: нужна зелёная зона', side: true }],
   controls: R => `<div class="grp"><p class="q">Приборы</p><p style="margin:0">Батарейки: ${R.n} × 1,5 В = <b>${fmt(R.n * 1.5)} В</b><br>Сопротивление: <b>${RV[R.ri]} Ом</b><br>Амперметр после запуска: <b>${R.lastI == null ? '—' : fmt(R.lastI) + ' А'}</b></p><p class="note">Напряжение и сопротивление меняются на пульте рядом с мотором: подойди и нажми E.</p></div>`,
   run(R) { if (!R.n) return 'Вставь батарейки в держатель.'; const I = 1.5 * R.n / RV[R.ri]; R.lastI = I; R.c = newCirc(I); return true; },
   simUpdate(R, dt) {
@@ -599,6 +614,8 @@ const R4 = {
 /* =========================================================
    Комната 5. Экзамен главы
    ========================================================= */
+// название пола для ползунка трения на экзамене: μ = k · 0,05
+const muName = k => `μ = ${fmt(k * .05)} · ${k <= 1 ? 'лёд' : k <= 3 ? 'мокрый камень' : k <= 5 ? 'камень' : k <= 6 ? 'песок' : 'грязь'}`;
 const EB = 45;                                     // v² шара: 6,7 м/с при g = 10
 const R5 = {
   law: null, title: 'Экзамен главы', openBook: true,
@@ -621,7 +638,7 @@ const R5 = {
   passable: R => R.solved,
   controls(R) {
     const lock = id => G.S.pages[id] ? '' : ' <span class="note">(страница ещё не открыта)</span>';
-    return `<div class="grp"><p class="q">Закон 1 · Трение · пол дорожки${lock('friction')}</p><div class="row"><input type="range" id="mu" min="1" max="12" step="1" value="${R.k}" data-a="k" aria-label="Коэффициент трения"><span class="val" id="muv">μ = ${fmt(R.k * .05)}</span></div><p class="note">Шар вылетает со скоростью 6,7 м/с, g = 10. Плита в 7–9 м от старта.</p></div>`
+    return `<div class="grp"><p class="q">Закон 1 · Трение · пол дорожки${lock('friction')}</p><div class="row"><input type="range" id="mu" min="1" max="12" step="1" value="${R.k}" data-a="k" aria-label="Коэффициент трения"><span class="val" id="muv">${muName(R.k)}</span></div><p class="note">Тот же шар, что в Скользком зале. Ползунок меняет пол дорожки: влево — скользкий лёд, вправо — шершавый песок и грязь. Чем больше трение μ, тем раньше шар остановится. Нужно, чтобы он встал на плите.</p></div>`
       + `<div class="grp"><p class="q">Закон 4 · Магнит · полюс к ящику${lock('magnet')}</p><div class="row"><button data-a="pole" data-v="N" class="${R.pole === 'N' ? 'sel' : ''}">N</button><button data-a="pole" data-v="S" class="${R.pole === 'S' ? 'sel' : ''}">S</button><span class="note">Ящик повёрнут к магниту полюсом N. Ему нужно уехать вправо.</span></div></div>`
       + `<div class="grp"><p class="q">Закон 5 · Ом · мотор платформы${lock('ohm')}</p><div class="row"><input type="range" id="nb" min="0" max="4" step="1" value="${R.n}" data-a="n" aria-label="Число батареек"><span class="val" id="uv">U = ${fmt(R.n * 1.5)} В</span></div><div class="row">${RV.map((v, i) => `<button data-a="ri" data-v="${i}" class="${R.ri === i ? 'sel' : ''}">R = ${v} Ом</button>`).join('')}</div><p class="note">Мотору нужен ток около 1 А.</p></div>`;
   },
@@ -629,7 +646,7 @@ const R5 = {
     if (a === 'k') R.k = +v; else if (a === 'n') R.n = +v; else if (a === 'pole') R.pole = v; else if (a === 'ri') R.ri = +v;
     R.ped.mag = R.pole;
   },
-  readouts(R) { const a = G.$('muv'), b = G.$('uv'); if (a) a.textContent = `μ = ${fmt(R.k * .05)}`; if (b) b.textContent = `U = ${fmt(R.n * 1.5)} В`; },
+  readouts(R) { const a = G.$('muv'), b = G.$('uv'); if (a) a.textContent = muName(R.k); if (b) b.textContent = `U = ${fmt(R.n * 1.5)} В`; },
   run(R) {
     R.ped.mag = R.pole; resetCrates(R.crates); R.cs = { t: 0, steps: 0 };
     const mu = R.k * .05; R.ball = newBall(c => c >= 3 && c <= 19 ? 20 * mu : 1, EB);
@@ -644,7 +661,7 @@ const R5 = {
     if (!(P.b && P.c && P.m)) return null;
     P.wait += dt; if (P.wait < .3) return null;
     const s = R.ball.stop, okB = s >= 10 && s < 12, okC = R.crates[0].x === 14, okM = R.c.out === 1;
-    const msg = [!okB && (s < 10 ? 'Шар не доехал до плиты: трение слишком большое.' : 'Шар проехал плиту: трения мало.'), !okC && 'Ящик уехал не туда.', !okM && (R.c.out === 0 ? 'Мотору мало тока.' : 'Предохранитель сгорел: ток слишком сильный.')].filter(Boolean).join(' ');
+    const msg = [!okB && (s < 10 ? 'Шар не доехал до плиты: пол слишком шершавый, трение большое.' : 'Шар проехал плиту: пол слишком скользкий, трения мало.'), !okC && 'Ящик уехал не туда.', !okM && (R.c.out === 0 ? 'Мотору мало тока.' : 'Предохранитель сгорел: ток слишком сильный.')].filter(Boolean).join(' ');
     return { ok: okB && okC && okM, msg };
   },
   hint: R => R.fails >= 3 ? SP + ': открой вкладки сверху — там твои же решения. Списывать у себя не стыдно.' : '',

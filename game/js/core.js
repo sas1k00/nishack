@@ -141,7 +141,7 @@ function makeRift() {
   G.rift = null;
   if (G.room.stable) return;
   const ri = (G.S && G.S.room) || 0, h = (a, b) => G.hash(a + ri * 101, b + ri * 37);
-  const floorAt = (x, y) => { const tx = Math.floor(x / T), ty = Math.floor(y / T); return tx > 0 && ty > 0 && tx < MW - 1 && ty < MH - 1 && G.room.map[ty][tx] === '.' && !G.propSolid.has(tx + ',' + ty); };
+  const floorAt = (x, y) => { const tx = Math.floor(x / T), ty = Math.floor(y / T); return tx > 0 && ty > 0 && tx < MW - 1 && ty < MH - 1 && G.room.map[ty][tx] === '.' && !G.propSolid.has(tx + ',' + ty) && !(G.room.solidAt && G.R && G.room.solidAt(G.R, tx, ty)) && !(G.room.solidAt && G.R && G.room.solidAt(G.R, tx, ty - 1)) && !G.propSolid.has(tx + "," + (ty - 1)); };
   const cracks = [], stones = [];
   for (let k = 0, tries = 0; k < 7 && tries < 80; tries++) {
     const x0 = T + h(tries, 1) * (VW - 2 * T), y0 = 2 * T + h(2, tries) * (VH - 3 * T);
@@ -435,7 +435,24 @@ function dynamicTiles() {
       if (!op) { box(lx, y0 + 6, 6, 6, gl > .5 ? '#c79bff' : '#b07cff'); box(lx + 1, y0 + 4, 4, 2, '#b07cff'); box(lx + 2, y0 + 8, 2, 3, '#2a1640'); }
       cx.restore();
     }
+    // рамка двери: каменные столбы с золотой каймой, после решения светится
+    const open = G.R && G.R.solved, pu = RM ? 1 : (Math.sin(t * 4) + 1) / 2, rim = open ? (pu > .5 ? '#fff3a0' : '#f1c40f') : '#a8850a';
+    for (const px of [x0 - 4, x0 + w]) { box(px, y0, 4, T, '#140f1f'); box(px + 1, y0, 2, T - 1, '#6a5a85'); box(px + 1, y0, 1, T - 1, rim); }
+    box(x0 - 4, y0, w + 8, 2, '#140f1f'); box(x0 - 3, y0, w + 6, 1, rim);
+    if (open) { cx.globalAlpha = .35 + .35 * pu; box(x0, y0 + T, w, 3, '#b07cff'); box(x0 + 2, y0 + T + 3, w - 4, 2, '#7d4fd1'); cx.globalAlpha = 1; }
   }
+}
+// стрелки к выходу: большая под дверью и маленькая у героя, пока он не дошёл
+function doorHint() {
+  if (!G.doors.length || !G.R || !G.R.solved || !G.playing || G.ui || G.fx || G.S.phase !== 'play') return;
+  const dx = G.doors[0][0] * T + G.doors.length * T / 2, b = RM ? 0 : Math.round(Math.abs(Math.sin(G.time * 4)) * 4), y = T + 5 + b;
+  cx.fillStyle = '#140f1f'; cx.beginPath(); cx.moveTo(dx, y - 2); cx.lineTo(dx + 8, y + 7); cx.lineTo(dx + 3, y + 7); cx.lineTo(dx + 3, y + 14); cx.lineTo(dx - 3, y + 14); cx.lineTo(dx - 3, y + 7); cx.lineTo(dx - 8, y + 7); cx.closePath(); cx.fill();
+  cx.fillStyle = '#f1c40f'; cx.beginPath(); cx.moveTo(dx, y); cx.lineTo(dx + 6, y + 6); cx.lineTo(dx + 2, y + 6); cx.lineTo(dx + 2, y + 13); cx.lineTo(dx - 2, y + 13); cx.lineTo(dx - 2, y + 6); cx.lineTo(dx - 6, y + 6); cx.closePath(); cx.fill();
+  const ax = dx - G.P.x, ay = T + 8 - (G.P.y - 8), d = Math.hypot(ax, ay);
+  if (d < 44) return;
+  const ux = ax / d, uy = ay / d, r = 17 + (RM ? 0 : Math.sin(G.time * 6) * 2), px = G.P.x + ux * r, py = G.P.y - 8 + uy * r;
+  const tri = (k, c) => { cx.fillStyle = c; cx.beginPath(); cx.moveTo(px + ux * (9 + k), py + uy * (9 + k)); cx.lineTo(px - ux * (3 + k) - uy * (4 + k), py - uy * (3 + k) + ux * (4 + k)); cx.lineTo(px - ux * (1 + k), py - uy * (1 + k)); cx.lineTo(px - ux * (3 + k) + uy * (4 + k), py - uy * (3 + k) - ux * (4 + k)); cx.closePath(); cx.fill(); };
+  tri(1.5, '#140f1f'); tri(0, '#f1c40f');
 }
 
 /* ---------- предметы и объекты ---------- */
@@ -562,7 +579,7 @@ function lighting() {
   const L = [];
   for (const [tx, ty] of G.torches) L.push([G.C(tx), ty === 0 ? 20 : ty * T - 4, 58 + (RM ? 0 : Math.sin(G.time * 9 + tx) * 3), 'rgba(255,150,60,.22)']);
   if (scrollOpen()) L.push([G.room.scroll[0] * T + 8, G.room.scroll[1] * T + 6, 22, 'rgba(255,230,160,.22)']);
-  if (G.R && G.R.solved && G.doors.length) L.push([G.doors[0][0] * T + G.doors.length * T / 2, 12, 46, 'rgba(176,124,255,.35)']);
+  if (G.doors.length) { const dx = G.doors[0][0] * T + G.doors.length * T / 2, pu = RM ? .5 : (Math.sin(G.time * 4) + 1) / 2; if (G.R && G.R.solved) { L.push([dx, 14, 70 + pu * 10, `rgba(176,124,255,${(.4 + .2 * pu).toFixed(3)})`]); L.push([dx, 10, 30, 'rgba(255,240,200,.25)']); } else L.push([dx, 10, 34, 'rgba(176,124,255,.18)']); }
   if (G.room.lights) L.push(...G.room.lights(G.R));
   if (G.propLights) L.push(...G.propLights);
   if (G.rift && hl < 1) for (const c of G.rift.cracks) L.push([c.mx, c.my, 26, `rgba(150,90,255,${(.16 * (1 - hl)).toFixed(3)})`]);
@@ -602,6 +619,7 @@ G.render = () => {
   lighting();
   drawParts(dt);
   cineDraw(G.rdt || dt);
+  doorHint();
   prompt();
   drawBanner(dt);
   drawFX(G.rdt || dt);
@@ -672,7 +690,8 @@ G.hud = () => {
   const inv = G.room && G.room.invText && G.S.phase === 'play' ? G.room.invText(G.R) : '';
   if (inv !== lastInv) { $('inv').textContent = inv; lastInv = inv; }
   // надписи поверх поля: room.tags(R) → [{ x, y, text, below }]
-  const tags = G.room && G.R && G.room.tags && G.S.phase === 'play' && !G.fading ? G.room.tags(G.R) : [];
+  const tags = G.room && G.R && G.room.tags && G.S.phase === 'play' && !G.fading ? G.room.tags(G.R).slice() : [];
+  if (G.R && G.R.solved && on && G.S.phase === 'play' && !G.fading && G.doors && G.doors.length) tags.push({ x: G.doors[0][0] * T + G.doors.length * T / 2, y: T + 22, text: 'Выход', below: true });
   const key = JSON.stringify(tags) + G.CW + 'x' + G.CH;
   if (key !== lastTags) {
     lastTags = key;
@@ -698,7 +717,14 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyR' && !e.repeat && !G.ui && !e.ctrlKey && !e.metaKey) { G.au(); G.runSim && G.runSim(); }
 });
 addEventListener('keyup', e => { const k = KM[e.code]; if (k) G.keys[k] = 0; if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') G.keys.run = 0; });
-addEventListener('blur', () => { G.keys.u = G.keys.d = G.keys.l = G.keys.r = G.keys.run = 0; });
+// Ходьба не должна залипать: правый клик открывает меню браузера и «съедает» отпускание клавиши.
+const releaseKeys = () => { G.keys.u = G.keys.d = G.keys.l = G.keys.r = G.keys.run = 0; };
+addEventListener('blur', releaseKeys);
+addEventListener('contextmenu', e => { if (!(e.target.closest && e.target.closest('input,textarea'))) e.preventDefault(); releaseKeys(); });
+addEventListener('mousedown', e => { if (e.button !== 0) releaseKeys(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) releaseKeys(); });
+// если браузер не прислал keyup (меню, системные клавиши), клавиша отпускается, когда её больше не держат
+addEventListener('keydown', e => { if (e.repeat) return; if (e.code === 'MetaLeft' || e.code === 'MetaRight' || e.code === 'ContextMenu') releaseKeys(); });
 for (const b of document.querySelectorAll('.pad button')) {
   const k = b.dataset.k;
   b.addEventListener('pointerdown', e => {
