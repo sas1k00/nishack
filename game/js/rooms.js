@@ -9,6 +9,8 @@
 const T = G.T, C = G.C, cx = G.cx, SP = 'Учебник';
 const TOP = "####BT####DD####TB######", BOT = "#####T##########T#######", F = "#......................#", PIL = "#..o................o..#", PIT = "#pppppppppggppppppppppp#";
 const box = (x, y, w, h, c) => { cx.fillStyle = c; cx.fillRect(x, y, w, h); };
+const A = G.academy;
+const metal = (x, y, w, h, face, trim) => G.academyMetal(cx, x, y, w, h, face, trim);
 const fmt = v => String(Math.round(v * 100) / 100).replace('.', ',');
 
 /* ---------- общие предметы ---------- */
@@ -19,7 +21,7 @@ function itemTargets(R) {
   return R.items.filter(i => !i.taken).map(i => ({
     x: i.x, y: i.y - 6, r: 15, label: 'взять ' + NAME[i.kind],
     act() {
-      i.taken = true; R.inv[i.kind] = (R.inv[i.kind] || 0) + 1; G.sfx.pick();
+      i.taken = true; R.inv[i.kind] = (R.inv[i.kind] || 0) + 1; G.sfx.pick(i.kind);
       const all = R.items.filter(j => j.kind === i.kind).length, got = R.items.filter(j => j.kind === i.kind && j.taken).length;
       G.toast(got < all ? `${BAG[i.kind]} найдено: ${got} из ${all}` : `${BAG[i.kind]} найдено: все ${all}!`);
     }
@@ -41,13 +43,12 @@ function stopX(cost, B) {
   while (rem > 1e-9 && x < 23) { const cell = Math.floor(x + 1e-9), c = cost(cell), left = cell + 1 - x; if (c * left >= rem) { x += rem / c; rem = 0; } else { rem -= c * left; x = cell + 1; } }
   return x;
 }
-const newBall = (cost, B) => ({ x: 3, v2: B, stop: stopX(cost, B), z: 1, phase: 'roll', t: 0, snd: 0, cost, fin: false });
+const newBall = (cost, B) => ({ x: 3, v2: B, stop: stopX(cost, B), z: 1, phase: 'roll', t: 0, cost, fin: false });
 function updBall(b, dt) {
   if (b.fin) return true;
   if (b.phase === 'roll') {
     const v = Math.sqrt(Math.max(b.v2, .25)), dx = v * dt;
     b.v2 -= b.cost(Math.floor(b.x)) * dx; b.x += dx;
-    b.snd -= dt; if (b.snd <= 0) { b.snd = .12; G.sfx.roll(); }
     if (b.stop >= 20 && b.x >= 20) { b.phase = 'fall'; b.t = 0; }
     else if (b.x >= b.stop) { b.x = b.stop; b.phase = 'rest'; b.t = 0; }
   } else if (b.phase === 'fall') { b.t += dt; b.x += dt * 1.5; b.z = Math.max(0, 1 - b.t * 2); if (b.t > .6) b.fin = true; }
@@ -92,16 +93,53 @@ const newCirc = I => ({ I, out: circOut(I), t: 0, fin: false, z: 0 });
 function updCirc(R, c, dt) {
   if (c.fin) return true;
   c.t += dt; R.flow = c.I;
-  if (c.out === 1) { R.plat = Math.min(10, R.plat + dt * 3); if ((c.t % .3) < dt) G.sfx.hum(); if (R.plat >= 10 && c.t > .3) c.fin = true; }
+  if (c.out === 1) { R.plat = Math.min(10, R.plat + dt * 3); if (R.plat >= 10 && c.t > .3) c.fin = true; }
   else if (c.out === 0) { R.plat = 1 + Math.sin(Math.min(c.t, 1.2) / 1.2 * Math.PI) * .35; if (c.t > 1.4) { R.plat = 1; c.fin = true; } }
   else { if (c.t > .5 && !c.z) { c.z = 1; R.spark = .9; G.sfx.zap(); } if (c.t > 1.4) c.fin = true; }
   if (c.fin) R.flow = c.out === 1 ? c.I : 0;
   return c.fin;
 }
+function cable(pts, on, color) {
+  cx.save(); cx.lineCap = 'square'; cx.lineJoin = 'round'; cx.beginPath();
+  pts.forEach(([x, y], i) => i ? cx.lineTo(x * T, y * T) : cx.moveTo(x * T, y * T));
+  cx.lineWidth = 3; cx.strokeStyle = '#2e2720'; cx.stroke();
+  cx.lineWidth = 1; cx.strokeStyle = on ? color : '#8a674d'; cx.stroke();
+  cx.restore();
+}
+function liftDeck(x, y, live) {
+  metal(x, y, 32, 32, '#59615e', '#b1ac96');
+  box(x + 4, y + 4, 24, 23, '#444b49');
+  for (let dy = 6; dy < 23; dy += 4) {
+    box(x + 5, y + dy, 22, 2, '#606965'); box(x + 5, y + dy, 22, 1, '#81877a');
+  }
+  for (const dx of [4, 25]) box(x + dx, y + 4, 3, 23, '#8a765a');
+  box(x + 3, y + 26, 26, 3, '#332d26');
+  for (let k = 0; k < 4; k++) box(x + 4 + k * 7, y + 26, 3, 2, live ? A.amber : '#a28963');
+}
+function motor(x, y, spin, live, tripped) {
+  metal(x - 7, y - 6, 14, 12, tripped ? '#774a3c' : '#585b54', '#ab8e6d');
+  box(x - 4, y - 4, 8, 8, '#363734');
+  for (let k = 0; k < 4; k++) {
+    const a = spin + k * Math.PI / 2;
+    box(Math.round(x + Math.cos(a) * 3) - 1, Math.round(y + Math.sin(a) * 3) - 1, 2, 2, live ? '#e4b47e' : '#9e9e91');
+  }
+  box(x - 1, y - 1, 2, 2, '#bd9264');
+}
+function batteryBank(x, y, count, wired) {
+  metal(x + 1, y + 2, 14, 12, '#625442', '#ac8b65');
+  for (let k = 0; k < 4; k++) {
+    const dx = x + 3 + k * 3;
+    box(dx, y + 4, 2, 8, '#32332d');
+    if (k < count) {
+      box(dx, y + 5, 2, 6, wired ? '#e3ae70' : '#9b7954');
+      box(dx, y + 4, 2, 1, wired ? '#f5d2a2' : '#bfaa8b');
+      box(dx, y + 10, 2, 1, '#765a3c');
+    }
+  }
+}
 function wire(R, pts) {
   const on = R.flow > 0;
-  cx.strokeStyle = on ? '#f1c40f' : '#6b5a2a'; cx.lineWidth = 2; cx.beginPath();
-  pts.forEach(([x, y], i) => i ? cx.lineTo(x * T, y * T) : cx.moveTo(x * T, y * T)); cx.stroke();
+  cable(pts, on, A.amber);
   if (!on || G.RM) return;
   const seg = []; let len = 0;
   for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]) * T; seg.push(l); len += l; }
@@ -115,23 +153,18 @@ const WIRES = [[[6.5, 8.5], [6.5, 6.5], [1.5, 6.5], [1.5, 4.95]], [[6.5, 8.5], [
 function circuitDraw(R) {
   for (const w of WIRES) wire(R, w);
   // рельсы и платформа над пропастью
-  box(T, 2 * T + 3, 11 * T, 1, '#4a4f60'); box(T, 3 * T + 12, 11 * T, 1, '#4a4f60');
+  box(T, 2 * T + 3, 11 * T, 1, '#74695a'); box(T, 3 * T + 12, 11 * T, 1, '#74695a');
   const px = Math.round(R.plat * T), py = 2 * T;
-  box(px, py, 32, 32, '#140f1f'); box(px + 1, py + 1, 30, 30, '#5c6274'); box(px + 1, py + 1, 30, 2, '#8a90a2');
-  box(px + 3, py + 14, 26, 4, '#3d4150'); box(px + 8, py + 15, 4, 2, '#f1c40f'); box(px + 20, py + 15, 4, 2, '#f1c40f');
-  [[3, 3], [27, 3], [3, 27], [27, 27]].forEach(([a, b]) => box(px + a, py + b, 2, 2, '#f1c40f'));
-  // держатель батареек
-  const hx = 6 * T, hy = 8 * T;
-  for (let k = 0; k < 4; k++) box(hx + 3 + k * 3, hy + 5, 2, 6, k < R.n ? '#f1c40f' : '#1a1c2c');
+  liftDeck(px, py, R.flow > 0);
+  batteryBank(6 * T, 8 * T, R.n, R.flow > 0);
   // резистор
   const rx = 14 * T, ry = 8 * T;
-  cx.strokeStyle = '#f1c40f'; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(rx + 2, ry + 6);
+  cx.strokeStyle = A.amber; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(rx + 2, ry + 6);
   for (let k = 0; k < 5; k++) cx.lineTo(rx + 4 + k * 2, ry + (k % 2 ? 8 : 4)); cx.lineTo(rx + 14, ry + 6); cx.stroke();
-  G.txt(RV[R.ri], rx + 7, ry + 9, '#fff');
+  G.txt(RV[R.ri], rx + 7, ry + 9, A.paper);
   // мотор
   const mx = T + 8, my = 4 * T + 8, a = R.flow > 0 && !G.RM ? G.time * R.flow * 6 : 0;
-  for (let k = 0; k < 4; k++) { const ang = a + k * Math.PI / 2; box(Math.round(mx + Math.cos(ang) * 4) - 1, Math.round(my + Math.sin(ang) * 4) - 1, 3, 3, '#c7ccd8'); }
-  box(mx - 2, my - 2, 4, 4, '#2b2f3d');
+  motor(mx, my, a, R.flow > 0, false);
 }
 function sparkDraw(R) {
   if (R.spark <= 0) return;
@@ -139,7 +172,7 @@ function sparkDraw(R) {
 }
 const circuitLights = R => {
   const L = [];
-  if (R.flow > 0) L.push([6.5 * T, 6.5 * T, 70, `rgba(241,196,15,${Math.min(.3, R.flow * .15)})`]);
+  if (R.flow > 0) L.push([6.5 * T, 6.5 * T, 70, `rgba(231,179,108,${Math.min(.3, R.flow * .15)})`]);
   if (R.spark > 0) L.push([14.5 * T, 8.5 * T, 50, `rgba(255,220,120,${R.spark * .6})`]);
   return L;
 };
@@ -186,12 +219,12 @@ const R1 = {
       for (let d = 1; d <= 4; d++) {
         if (R.w.some(w => w.slot === d)) continue;
         const p = slotPos(d);
-        L.push({ x: p.x, y: p.y - 6, r: 13, key: 'F', label: `положить гирю на отметку ${d} м`, act() { const w = R.w[R.carry]; w.slot = d; w.x = p.x; w.y = p.y; R.carry = -1; G.sfx.place(); } });
+        L.push({ x: p.x, y: p.y - 6, r: 13, key: 'F', label: `положить гирю на отметку ${d} м`, act() { const w = R.w[R.carry]; w.slot = d; w.x = p.x; w.y = p.y; R.carry = -1; G.sfx.place(w.m); } });
       }
       const X = G.P.x, Y = G.P.y - 4;
       const near = L.some(t => Math.hypot(t.x - X, t.y - Y) < t.r);
       const c = G.tile(Math.floor(G.P.x / T), Math.floor(G.P.y / T));
-      if (!near && !'LPAbp'.includes(c)) L.push({ x: X, y: Y, r: 2, key: 'F', noPrompt: true, label: 'положить гирю на пол', act() { const w = R.w[R.carry]; w.x = G.P.x; w.y = G.P.y + 1; w.slot = 0; R.carry = -1; G.sfx.place(); } });
+      if (!near && !'LPAbp'.includes(c)) L.push({ x: X, y: Y, r: 2, key: 'F', noPrompt: true, label: 'положить гирю на пол', act() { const w = R.w[R.carry]; w.x = G.P.x; w.y = G.P.y + 1; w.slot = 0; R.carry = -1; G.sfx.place(w.m); } });
     }
     return L;
   },
@@ -223,64 +256,84 @@ const R1 = {
     cx.save(); cx.globalAlpha = R.lift >= 0 ? .18 + .82 * R.lift : .55;
     cx.beginPath(); cx.rect(10 * T, 2 * T, 2 * T, 2 * T); cx.clip();
     if (sk) { const sc = 1 - sk * .55; cx.translate(11 * T, 3 * T); cx.scale(sc, sc); cx.translate(-11 * T, -3 * T); }
-    for (let ty = 2; ty <= 3; ty++) for (let tx = 10; tx <= 11; tx++) { const x = tx * T, y = ty * T + bdy; box(x, y, T, T, '#6e4a25'); box(x + 1, y, T - 2, T, '#a0703f'); for (let k = 3; k < T; k += 4) box(x, y + k, T, 1, '#6e4a25'); }
-    box(10 * T, 2 * T, 1, 2 * T, '#4a2e14'); box(12 * T - 1, 2 * T, 1, 2 * T, '#4a2e14');
-    if (sk) { cx.globalAlpha = 1; box(10 * T, 2 * T, 2 * T, 2 * T, `rgba(7,4,13,${(sk * .6).toFixed(3)})`); }
+    const bridgeX = 10 * T, bridgeY = 2 * T + bdy;
+    box(bridgeX, bridgeY, 2 * T, 2 * T, '#473428');
+    for (let k = 0; k < 8; k++) {
+      const y = bridgeY + k * 4;
+      box(bridgeX + 1, y, 30, 3, k % 3 === 0 ? '#94714e' : A.wood);
+      box(bridgeX + 1, y, 30, 1, '#b18c61');
+      box(bridgeX + 6 + (k % 3) * 5, y + 2, 6, 1, '#725338');
+      for (const x of [bridgeX + 3, bridgeX + 28]) box(x, y + 1, 1, 1, '#635247');
+    }
+    for (const x of [bridgeX, bridgeX + 30]) {
+      box(x, bridgeY, 2, 32, '#594331'); box(x, bridgeY, 1, 32, '#806142');
+    }
+    if (sk) { cx.globalAlpha = 1; box(10 * T, 2 * T, 2 * T, 2 * T, `rgba(24,20,17,${(sk * .6).toFixed(3)})`); }
     cx.restore();
-    if (R.sink && !G.RM && Math.random() < .3) G.burst(10 * T + Math.random() * 2 * T, 2 * T + 2, 1, ['#8a7a9c', '#6c3aa8'], 10, 40);
+    if (R.sink && !G.RM && Math.random() < .3) G.burst(10 * T + Math.random() * 2 * T, 2 * T + 2, 1, [A.stone, '#655747'], 10, 40);
     // бревно рычага, наклонённое по моменту сил
     const by = LBY, px = LPX;
     cx.save(); cx.translate(px, by + 3); cx.rotate(Math.atan(-R.ang * .075));
-    box(-4.5 * T, -4, 7 * T, 8, '#3a2414'); box(-4.5 * T + 1, -3, 7 * T - 2, 6, '#9b6b3a'); box(-4.5 * T + 1, -3, 7 * T - 2, 1, '#b98450');
-    for (let x = -4.5 * T + 5; x < 2.5 * T; x += 7) box(x, 0, 3, 1, '#7d5229');
+    box(-4.5 * T, -4, 7 * T, 8, '#3e2e23');
+    box(-4.5 * T + 1, -3, 7 * T - 2, 5, '#98704b'); box(-4.5 * T + 1, -3, 7 * T - 2, 1, '#bd9466');
+    for (let x = -4.5 * T + 5; x < 2.5 * T; x += 7) box(x, 0, 4, 1, '#78583d');
+    for (const x of [-4.5 * T + 1, -1, 2.5 * T - 4]) {
+      box(x, -3, 3, 6, '#655344'); box(x, -3, 3, 1, '#b49a75'); box(x + 1, -1, 1, 1, '#c4a981');
+    }
     cx.restore();
-    cx.fillStyle = '#140f1f'; cx.beginPath(); cx.moveTo(px, by - 3); cx.lineTo(px - 7, by + 11); cx.lineTo(px + 7, by + 11); cx.closePath(); cx.fill();
-    cx.fillStyle = '#8d93a3'; cx.beginPath(); cx.moveTo(px, by - 1); cx.lineTo(px - 5, by + 10); cx.lineTo(px + 5, by + 10); cx.closePath(); cx.fill();
+    G.academyShadow(cx, px, by + 11, 14, 4);
+    cx.fillStyle = '#312a23'; cx.beginPath(); cx.moveTo(px, by - 3); cx.lineTo(px - 7, by + 11); cx.lineTo(px + 7, by + 11); cx.closePath(); cx.fill();
+    cx.fillStyle = '#a08664'; cx.beginPath(); cx.moveTo(px, by - 1); cx.lineTo(px - 5, by + 10); cx.lineTo(px + 5, by + 10); cx.closePath(); cx.fill();
+    box(px - 4, by + 9, 8, 1, '#625344');
+    box(px - 1, by + 3, 3, 3, '#5a4938'); box(px, by + 3, 1, 1, '#d4b484');
     // подъёмник: рама с блоками у края пропасти, верёвка идёт к короткому плечу рычага
     const L = R.lift, rope = L > .5 ? '#e8d9a8' : '#9c8a5c', gy = 4 * T + 2, ex = 13 * T + 6, py = by + 3;
     const line = (xa, ya, xb, yb, sag) => { const n = Math.max(Math.abs(xb - xa), Math.abs(yb - ya)); for (let k = 0; k <= n; k++) { const t = k / n; box(Math.round(xa + (xb - xa) * t + (sag || 0) * Math.sin(t * Math.PI)), Math.round(ya + (yb - ya) * t), 1, 1, rope); } };
     const slack = (1 - L) * 3;
     line(10 * T + 2, 4 * T - 1, 10 * T + 2, gy); line(12 * T - 2, 4 * T - 1, 12 * T - 2, gy);  // к углам моста
     box(9 * T + 4, gy - 1, ex - 9 * T - 2, 4, '#3a2414'); box(9 * T + 5, gy, ex - 9 * T - 4, 2, '#8a5a2e');   // перекладина
-    box(9 * T + 3, gy - 4, 6, 10, '#140f1f'); box(9 * T + 4, gy - 3, 4, 8, '#6e4a25');                     // левая стойка
-    box(ex - 3, gy - 4, 6, 10, '#140f1f'); box(ex - 2, gy - 3, 4, 8, '#6e4a25');                           // правая стойка
-    for (const wx of [10 * T + 2, 12 * T - 2, ex]) { box(wx - 2, gy - 1, 5, 5, '#140f1f'); box(wx - 1, gy, 3, 3, '#c7ccd8'); }  // блоки
+    box(9 * T + 3, gy - 4, 6, 10, A.shadow); box(9 * T + 4, gy - 3, 4, 8, '#6e4a25');                     // левая стойка
+    box(ex - 3, gy - 4, 6, 10, A.shadow); box(ex - 2, gy - 3, 4, 8, '#6e4a25');                           // правая стойка
+    for (const wx of [10 * T + 2, 12 * T - 2, ex]) {
+      metal(wx - 3, gy - 2, 7, 7, '#8a6848', '#b79c75');
+      box(wx, gy + 1, 1, 1, '#3b2d24');
+    }  // блоки
     line(10 * T + 2, gy + 1, ex, gy + 1);                                                                  // верёвка по перекладине
     line(ex, gy + 3, ex, py - 2, slack);                                                                   // вниз к блоку на полу
-    box(ex - 3, py - 3, 7, 7, '#140f1f'); box(ex - 2, py - 2, 5, 5, '#7b8294'); box(ex - 1, py - 1, 3, 3, '#c7ccd8');  // блок на полу
+    metal(ex - 3, py - 3, 7, 7, '#897054', '#c2a77c'); box(ex, py, 1, 1, '#463729');  // блок на полу
     line(ex - 3, py, C(12), Math.round(py + tiltY(R, C(12))));                                             // к концу рычага
-    for (let d = 1; d <= 4; d++) { const x = C(10 - d); box(x, by + 8, 1, 3, '#e8dcff'); G.txt(d, x - 1, by + 13, '#e8dcff'); }
+    for (let d = 1; d <= 4; d++) { const x = C(10 - d); box(x, by + 8, 1, 3, A.paper); G.txt(d, x - 1, by + 13, A.paper); }
     // плечо моста: 2 м от опоры до цепи
-    const dy = by + 15; box(px, dy, C(12) - px + 1, 1, '#f1c40f'); box(px, dy - 2, 1, 5, '#f1c40f'); box(C(12), dy - 2, 1, 5, '#f1c40f'); box(C(12), by + 8, 1, 5, '#f1c40f');
-    box(C(11) - 3, dy - 3, 7, 7, '#140f1f'); G.txt(2, C(11) - 1, dy - 2, '#f1c40f');
+    const dy = by + 15; box(px, dy, C(12) - px + 1, 1, A.amber); box(px, dy - 2, 1, 5, A.amber); box(C(12), dy - 2, 1, 5, A.amber); box(C(12), by + 8, 1, 5, A.amber);
+    box(C(11) - 3, dy - 3, 7, 7, A.shadow); G.txt(2, C(11) - 1, dy - 2, A.amber);
   },
   tags: R => R.solved ? [] : [{ x: C(11) + 4, y: 9 * T + 9, text: 'плечо моста 2 м', below: true }, { x: C(7), y: 9 * T + 9, text: 'метры от опоры', below: true }],
   objects: R => R.w.filter((w, i) => i !== R.carry).map(w => [w.y, () => G.drawWeight(w.x, w.slot ? w.y + tiltY(R, w.x) : w.y, w.m)]),
   carryDraw: (R, x, y) => { if (R.carry >= 0) G.drawWeight(x, y - 1, R.w[R.carry].m); },
-  lights: R => R.lift > .02 ? [[11 * T, 3 * T, 44, `rgba(176,124,255,${.35 * R.lift})`]] : [],
+  lights: R => R.lift > .02 ? [[11 * T, 3 * T, 44, `rgba(231,179,108,${.22 * R.lift})`]] : [],
   controls: () => `<canvas id="fig" aria-label="Рисунок рычага"></canvas><div class="bars"><div><span>Мост поворачивает</span><i><b id="b1"></b></i></div><div><span>Гири поворачивают</span><i><b id="b2"></b></i></div></div>`,
   panelDraw(R) {
     const fg = G.$('fig'); if (!fg) return;
     const W = fg.clientWidth || 300, H = 170, r = devicePixelRatio || 1;
     if (fg.width !== Math.round(W * r)) { fg.width = Math.round(W * r); fg.height = Math.round(H * r); }
     const f = fg.getContext('2d'); f.setTransform(r, 0, 0, r, 0, 0); f.clearRect(0, 0, W, H);
-    const u = Math.min((W - 20) / 7.4, 38), pv = { x: 10 + 2.6 * u, y: 74 }, a = R.ang * .15, ink = '#e8dcff';
+    const u = Math.min((W - 20) / 7.4, 38), pv = { x: 10 + 2.6 * u, y: 74 }, a = R.ang * .15, ink = '#f0e5cf';
     const rp = (d, h) => ({ x: pv.x + Math.cos(a) * d * u - Math.sin(a) * (h || 0), y: pv.y + Math.sin(a) * d * u + Math.cos(a) * (h || 0) });
     const L = rp(-2), bw = Math.min(60, 1.6 * u), by = L.y + 46;
-    f.strokeStyle = '#8f78c9'; f.setLineDash([3, 3]); f.lineWidth = 1.5; f.beginPath(); f.moveTo(L.x, L.y); f.lineTo(L.x, by); f.stroke(); f.setLineDash([]);
+    f.strokeStyle = '#bda07d'; f.setLineDash([3, 3]); f.lineWidth = 1.5; f.beginPath(); f.moveTo(L.x, L.y); f.lineTo(L.x, by); f.stroke(); f.setLineDash([]);
     f.fillStyle = '#d9b98c'; f.strokeStyle = ink; f.fillRect(L.x - bw / 2, by, bw, 9); f.strokeRect(L.x - bw / 2, by, bw, 9);
     f.fillStyle = 'rgba(0,0,0,.55)'; f.fillRect(0, 132, pv.x - .4 * u, H - 132);
     f.fillStyle = ink; f.font = '8px "Press Start 2P",monospace'; f.textAlign = 'center'; f.fillText('мост 8 кг', L.x, Math.min(by + 24, H - 4));
     f.fillStyle = '#cfd3dc'; f.beginPath(); f.moveTo(pv.x, pv.y + 3); f.lineTo(pv.x - 12, pv.y + 32); f.lineTo(pv.x + 12, pv.y + 32); f.closePath(); f.fill(); f.stroke();
     f.beginPath(); f.moveTo(pv.x - .4 * u, pv.y + 32); f.lineTo(W - 6, pv.y + 32); f.stroke();
-    f.fillStyle = '#a897c9'; f.font = '8px "Press Start 2P",monospace'; f.fillText('опора', pv.x, pv.y + 47);
-    const dl = rp(-2, 0), dy2 = pv.y - 30; f.strokeStyle = '#f1c40f'; f.lineWidth = 1.5; f.beginPath(); f.moveTo(dl.x, dy2); f.lineTo(pv.x, dy2); f.moveTo(dl.x, dy2 - 4); f.lineTo(dl.x, dy2 + 4); f.moveTo(pv.x, dy2 - 4); f.lineTo(pv.x, dy2 + 4); f.stroke(); f.lineWidth = 1; f.strokeStyle = ink;
-    f.fillStyle = '#f1c40f'; f.font = '8px "Press Start 2P",monospace'; f.fillText('2 м', (dl.x + pv.x) / 2, dy2 - 5);
+    f.fillStyle = '#cbb391'; f.font = '8px "Press Start 2P",monospace'; f.fillText('опора', pv.x, pv.y + 47);
+    const dl = rp(-2, 0), dy2 = pv.y - 30; f.strokeStyle = '#edbd79'; f.lineWidth = 1.5; f.beginPath(); f.moveTo(dl.x, dy2); f.lineTo(pv.x, dy2); f.moveTo(dl.x, dy2 - 4); f.lineTo(dl.x, dy2 + 4); f.moveTo(pv.x, dy2 - 4); f.lineTo(pv.x, dy2 + 4); f.stroke(); f.lineWidth = 1; f.strokeStyle = ink;
+    f.fillStyle = '#edbd79'; f.font = '8px "Press Start 2P",monospace'; f.fillText('2 м', (dl.x + pv.x) / 2, dy2 - 5);
     const p = [rp(-2.3, -4), rp(4.4, -4), rp(4.4, 4), rp(-2.3, 4)];
     f.fillStyle = '#c89a62'; f.beginPath(); p.forEach((q, i) => i ? f.lineTo(q.x, q.y) : f.moveTo(q.x, q.y)); f.closePath(); f.fill(); f.stroke();
     f.fillStyle = ink; f.font = '8px "Press Start 2P",monospace';
     for (let d = 1; d <= 4; d++) { const t1 = rp(d, 4), t2 = rp(d, 9), lb = rp(d, 21); f.beginPath(); f.moveTo(t1.x, t1.y); f.lineTo(t2.x, t2.y); f.stroke(); f.fillText(d + ' м', lb.x, lb.y); }
-    for (const w of R.w) { if (!w.slot) continue; const q = rp(w.slot, -4), h = 10 + w.m * 4, ww = Math.min(u * .8, 14 + w.m * 3); f.fillStyle = '#5b6170'; f.fillRect(q.x - ww / 2, q.y - h, ww, h); f.strokeRect(q.x - ww / 2, q.y - h, ww, h); f.fillStyle = '#f1c40f'; f.font = '8px "Press Start 2P",monospace'; f.fillText(w.m + ' кг', q.x, q.y - h - 4); }
+    for (const w of R.w) { if (!w.slot) continue; const q = rp(w.slot, -4), h = 10 + w.m * 4, ww = Math.min(u * .8, 14 + w.m * 3); f.fillStyle = '#777b72'; f.fillRect(q.x - ww / 2, q.y - h, ww, h); f.strokeRect(q.x - ww / 2, q.y - h, ww, h); f.fillStyle = '#edbd79'; f.font = '8px "Press Start 2P",monospace'; f.fillText(w.m + ' кг', q.x, q.y - h - 4); }
     f.textAlign = 'left';
     const b1 = G.$('b1'), b2 = G.$('b2'); if (b1) { b1.style.width = (NEED / MAXM * 100) + '%'; b2.style.width = Math.min(100, moment(R) / MAXM * 100) + '%'; }
   },
@@ -319,8 +372,8 @@ const R2 = {
     if (R.solved) return [];
     const L = itemTargets(R), tx = Math.floor(G.P.x / T), ty = Math.floor(G.P.y / T);
     if (ty >= 6 && ty <= 8 && tx >= 3 && tx <= 19) {
-      if (R.sand[tx]) L.push({ x: C(tx), y: 7 * T + 8, r: 24, label: 'забрать песок с клетки', act() { R.sand[tx] = 0; R.inv.sand++; G.sfx.pick(); } });
-      else if (R.inv.sand > 0) L.push({ x: C(tx), y: 7 * T + 8, r: 24, key: 'F', label: 'насыпать песок на лёд', act() { R.sand[tx] = 1; R.inv.sand--; G.sfx.place(); } });
+      if (R.sand[tx]) L.push({ x: C(tx), y: 7 * T + 8, r: 24, label: 'забрать песок с клетки', act() { R.sand[tx] = 0; R.inv.sand++; G.sfx.pour(); } });
+      else if (R.inv.sand > 0) L.push({ x: C(tx), y: 7 * T + 8, r: 24, key: 'F', label: 'насыпать песок на лёд', act() { R.sand[tx] = 1; R.inv.sand--; G.sfx.pour(); } });
     }
     return L;
   },
@@ -333,12 +386,17 @@ const R2 = {
   hint: R => R.fails >= 3 ? SP + ': ладно, по секрету — ровно 3 мешка перед плитой.' : R.fails >= 2 ? SP + ': песок тормозит в 6 раз сильнее льда. Это я не придумал, это трение.' : '',
   reset(R) { R.ball = { x: 3, z: 1 }; },
   drawUnder(R) {
-    for (let tx = 3; tx <= 19; tx++) if (R.sand[tx]) { const x = tx * T, y = 7 * T; box(x, y, T, T, '#b8924d'); for (let k = 0; k < 6; k++) box(x + ((G.hash(tx, k) * 14) | 0), y + ((G.hash(k, tx) * 14) | 0), 1, 1, '#8a6a32'); }
+    for (let tx = 3; tx <= 19; tx++) if (R.sand[tx]) {
+      if (G.warmRoom()) { G.drawAcademySand(tx, 7); continue; }
+      const x = tx * T, y = 7 * T;
+      box(x, y, T, T, '#b8924d');
+      for (let k = 0; k < 6; k++) box(x + ((G.hash(tx, k) * 14) | 0), y + ((G.hash(k, tx) * 14) | 0), 1, 1, '#8a6a32');
+    }
     const on = R.solved || (R.ball.phase === 'rest' && R.ball.x >= 15 && R.ball.x < 17);
     cx.save(); cx.globalAlpha = .9; G.drawPlate(15, 7, on, 2); cx.restore();
   },
   objects: R => [...itemObjects(R), [7 * T + 14, () => G.drawBall(R.ball.x * T, 7 * T + 8, R.ball.z)]],
-  lights: R => R.solved ? [[16 * T, 7.5 * T, 40, 'rgba(176,124,255,.4)']] : [],
+  lights: R => R.solved ? [[16 * T, 7.5 * T, 40, G.warmRoom() ? 'rgba(231,179,108,.22)' : 'rgba(176,124,255,.4)']] : [],
   page(R) {
     const n = R.sand.reduce((a, b) => a + b, 0), before = R.sand.slice(0, 15).reduce((a, b) => a + b, 0);
     return `<h3>Закон 1. Трение</h3><p>Сила трения тормозит тело. Она зависит от поверхности: у каждой свой <b>коэффициент трения μ</b>.</p><div class="fml">F = μ · N</div><p>Лёд: μ = 0,05. Песок: μ = 0,3 — тормозит в 6 раз сильнее. Тормозной путь: <b>s = v² / (2μg)</b>.</p><div class="mine"><b>Что сделал ты:</b> насыпал песок на ${n} ${n === 1 ? 'клетку' : n < 5 ? 'клетки' : 'клеток'}, из них ${before} до плиты. Шар остановился ровно на плите.</div>`;
@@ -354,7 +412,7 @@ const R2 = {
 // Испытания: 1) пропасть — нужна слабая g; 2) пропасть под шипами — прыгнуть при земной g и ослабить её в полёте;
 // 3) подъём на 6 м — самый высокий прыжок; 4) падающая плита — при слабой g она падает дольше.
 const GPL = [['Луна', 1.6], ['Марс', 3.7], ['Земля', 9.8], ['Юпитер', 24.8]];
-const GCOL = ['#7fe0ff', '#ff9a5b', '#5fe08a', '#ffd25b'];
+const GCOL = ['#c7cbb9', '#c49273', '#a5ae92', '#e1bc83'];
 const SV = { walk: 3.5, jump: 5, hw: .3, hh: .8 };      // м/с, м/с, полуширина и рост героя в метрах
 const GSOL = [[0, 0, 1, 14], [23, 0, 24, 14], [0, 0, 24, 1], [1, 12, 5, 14], [10.5, 12, 15.5, 14], [20.2, 12, 23, 14], [1, 6, 20.2, 7], [14.5, 7, 20.2, 9.2], [13.6, 1, 14.2, 4.6]];   // последнее — колонна: через плиту не перелететь
 const GSPK = [14.5, 9.2, 20.2, 9.6];                   // острия шипов под сводом
@@ -399,7 +457,7 @@ function gStep(R, dt) {
   for (const b of sol) if (overlap(heroBox(h), b)) { h.x = h.vx > 0 ? b[0] - SV.hw - 1e-4 : b[2] + SV.hw + 1e-4; h.vx = 0; }
   const wasOn = h.on; h.on = false; h.y += h.vy * dt;
   for (const b of sol) if (overlap(heroBox(h), b)) {
-    if (h.vy > 0) { h.y = b[1] - 1e-4; if (!wasOn && h.vy > 2) { G.sfx.place(); G.burst(h.x * T, h.y * T, 5, ['#c9b48a', '#8a7a5c'], 25, 40, 8); } h.vy = 0; h.on = true; }
+    if (h.vy > 0) { h.y = b[1] - 1e-4; if (!wasOn && h.vy > 2) { G.sfx.land(h.vy); G.burst(h.x * T, h.y * T, 5, ['#c9b48a', '#8a7a5c'], 25, 40, 8); } h.vy = 0; h.on = true; }
     else if (h.vy < 0) { h.y = b[3] + SV.hh + 1e-4; h.vy = 0; G.sfx.step(); }
   }
   if (!h.on) { h.air += dt; if (h.trail.length < 900 && (h.trail.length === 0 || Math.hypot(h.trail[h.trail.length - 1][0] - h.x, h.trail[h.trail.length - 1][1] - h.y) > .18)) h.trail.push([h.x, h.y, R.gi]); }
@@ -428,38 +486,90 @@ function gPebbles(R, dt) {
     const floor = up ? 6 : x < 5 || (x > 10.5 && x < 15.5) || shaft ? 12 : 14.5, y = up || shaft ? 1.05 : x > 14.5 ? 9.6 : 7.05;
     R.peb.push({ x, y, vy: 0, floor });
   }
-  for (const p of R.peb) { p.vy += g * dt; p.y += p.vy * dt; if (p.y >= p.floor) { p.dead = 1; if (p.floor < 14 && Math.random() < .4) G.burst(p.x * T, p.floor * T, 2, ['#8a7a9c'], 10, 20, 4); } }
+  for (const p of R.peb) {
+    p.vy += g * dt; p.y += p.vy * dt;
+    if (p.y >= p.floor) {
+      p.dead = 1;
+      if (G.playing && !G.ui && !G.book.isOpen()) {
+        const distance = Math.hypot(p.x - R.h.x, p.floor - R.h.y);
+        if (distance < 2) G.sfx.pebble(1 - distance / 2);
+      }
+      if (p.floor < 14 && Math.random() < .4) G.burst(p.x * T, p.floor * T, 2, ['#8a7a9c'], 10, 20, 4);
+    }
+  }
   R.peb = R.peb.filter(p => !p.dead);
 }
+const gravityTorches = [[3, 9.6], [13, 3], [22, 3.5], [8, 3.4]];
+function gravBackdrop(ctx) {
+  const p = (x, y, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(x, y, w, h); };
+  for (let y = 0; y < 14; y++) for (let x = 0; x < 24; x++) G.drawAcademyWall(ctx, x * T, y * T, x, y);
+  p(T, T, 22 * T, 13 * T, 'rgba(31,27,23,.57)');
+  for (const x of [4, 12.5, 18]) {
+    const px = x * T - 6;
+    p(px, T, 12, 13 * T, '#302b26'); p(px + 1, T, 1, 13 * T, '#514638');
+    p(px + 9, T, 2, 13 * T, '#26231f');
+    for (let y = 24; y < 224; y += 16) p(px, y, 12, 1, '#24211d');
+  }
+  for (const [a, b] of [[5, 10.5], [15.5, 20.2]]) {
+    const x = a * T, w = (b - a) * T;
+    p(x, 12 * T, w, 2 * T, '#27231f');
+    p(x + 2, 12 * T + 3, w - 4, 29, '#211e1b');
+    p(x + 5, 12 * T + 10, w - 10, 22, '#1a1917');
+    p(x + 9, 12 * T + 21, w - 18, 11, '#161514');
+    for (const px of [x + 1, x + w - 2]) p(px, 12 * T + 4, 1, 28, '#393127');
+  }
+  const stone = (a, b, c, d) => {
+    const x = Math.round(a * T), y = Math.round(b * T), w = Math.round(c * T) - x, h = Math.round(d * T) - y;
+    p(x, y, w, h, '#55493d');
+    p(x, y + h - 3, w, 3, '#2c2621');
+    for (let yy = 4; yy < h - 3; yy += 8) {
+      p(x, y + yy, w, 1, '#3f372e');
+      for (let xx = yy % 16; xx < w - 1; xx += 16) {
+        p(x + xx, y + yy, 1, Math.min(8, h - 3 - yy), '#40372f');
+        p(x + xx + 1, y + yy + 1, Math.min(8, w - xx - 1), 1, '#645649');
+      }
+    }
+    p(x, y, w, 1, '#b6a78d'); p(x, y + 1, w, 2, '#80715f');
+    p(x, y + 3, w, 1, '#625345'); p(x, y + h - 1, w, 1, '#211e1b');
+    for (let xx = 9; xx < w; xx += 23) p(x + xx, y, 1, 3, '#6d5c49');
+  };
+  for (const slab of GSOL.slice(3, 7)) stone(...slab);
+  stone(...GSOL[8]);
+  p(0, 0, 24 * T, 3, '#7b6a54'); p(0, T - 3, 24 * T, 3, '#201d19');
+  for (const x of [0, 23 * T]) { p(x, T, T, 13 * T, 'rgba(31,27,23,.24)'); p(x ? x : x + T - 1, T, 1, 13 * T, '#83725b'); }
+  const [sx0, sy0, sx1] = GSPK;
+  stone(sx0, 7, sx1, sy0);
+  p(sx0 * T, sy0 * T - 3, (sx1 - sx0) * T, 3, '#2e2925');
+  for (let x = sx0 * T + 1; x < sx1 * T - 4; x += 6) {
+    p(x, sy0 * T, 5, 2, '#666a66'); p(x + 1, sy0 * T + 2, 3, 2, '#9c9c8e');
+    p(x + 2, sy0 * T, 1, 6, '#d1cbb5');
+  }
+}
 function gravDraw(R) {
-  // стена подземелья сбоку: кирпичи, колонны, факелы
-  box(0, 0, 24 * T, 14 * T, '#120b1f');
-  for (let y = 1; y < 14; y++) for (let x = 0; x < 24; x++) { const o = (y % 2) * 8; box(x * T + o, y * T, T - 1, T - 1, (G.hash(x, y) > .5 ? '#1b1230' : '#18102b')); }
-  for (const px of [4, 12.5, 18]) { box(px * T - 6, T, 12, 13 * T, 'rgba(10,6,18,.55)'); }
-  // пропасти: фиолетовая мгла внизу
-  for (const [a, b] of [[5, 10.5], [15.5, 20.2]]) { const gr = cx.createLinearGradient(0, 12 * T, 0, 14 * T); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(108,58,168,.55)'); cx.fillStyle = gr; cx.fillRect(a * T, 11 * T, (b - a) * T, 3 * T); }
-  // каменные площадки
-  const stone = (x0, y0, x1, y1) => { box(x0 * T, y0 * T, (x1 - x0) * T, (y1 - y0) * T, '#3b3150'); box(x0 * T, y0 * T, (x1 - x0) * T, 2, '#8a7aa8'); for (let x = Math.ceil(x0); x < x1; x++) box(x * T, y0 * T + 2, 1, (y1 - y0) * T - 2, '#2b2140'); box(x0 * T, y1 * T - 1, (x1 - x0) * T, 1, '#1d1530'); };
-  for (const b of GSOL.slice(3, 7)) stone(...b);
-  { const [a, , c, d] = GSOL[8]; box(a * T, T, (c - a) * T, (d - 1) * T, '#3b3150'); box(a * T, T, 1, (d - 1) * T, '#8a7aa8'); box(a * T - 1, d * T - 2, (c - a) * T + 2, 2, '#2b2140'); }
-  // нижний ярус шипов
-  const [sx0, sy0, sx1] = GSPK; box(sx0 * T, 7 * T, (sx1 - sx0) * T, (sy0 - 7) * T, '#2b2140'); box(sx0 * T, sy0 * T - 1, (sx1 - sx0) * T, 1, '#4b3f60');
-  for (let x = sx0 * T + 1; x < sx1 * T - 4; x += 6) { box(x, sy0 * T, 5, 2, '#9aa3b8'); box(x + 1, sy0 * T + 2, 3, 2, '#c7ccd8'); box(x + 2, sy0 * T + 4, 1, 2, '#ffffff'); }
   // ворота-выход в левой стене верхнего яруса
-  const d = GDOOR, op = R.solved; box(d.x0 * T - 2, d.y0 * T - 3, (d.x1 - d.x0) * T + 4, (d.y1 - d.y0) * T + 3, '#140f1f');
-  box(d.x0 * T, d.y0 * T, (d.x1 - d.x0) * T, (d.y1 - d.y0) * T, op ? '#3a1d5c' : '#4a2f22');
-  if (!op) for (let x = d.x0 * T + 3; x < d.x1 * T; x += 5) box(x, d.y0 * T, 1, (d.y1 - d.y0) * T, '#33201a');
-  else { cx.globalAlpha = .5 + .3 * Math.sin(G.time * 4); box(d.x0 * T + 2, d.y0 * T + 2, (d.x1 - d.x0) * T - 4, (d.y1 - d.y0) * T - 2, '#b07cff'); cx.globalAlpha = 1; }
-  box(d.x0 * T - 2, d.y0 * T - 3, (d.x1 - d.x0) * T + 4, 2, op ? '#f1c40f' : '#a8850a');
+  const d = GDOOR, op = R.solved; box(d.x0 * T - 2, d.y0 * T - 3, (d.x1 - d.x0) * T + 4, (d.y1 - d.y0) * T + 3, '#27231f');
+  box(d.x0 * T, d.y0 * T, (d.x1 - d.x0) * T, (d.y1 - d.y0) * T, op ? '#584435' : '#624832');
+  if (!op) {
+    for (let x = d.x0 * T + 3; x < d.x1 * T; x += 5) {
+      box(x, d.y0 * T, 1, (d.y1 - d.y0) * T, '#3f2e24');
+      box(x + 1, d.y0 * T + 3, 1, (d.y1 - d.y0) * T - 5, '#8a6848');
+    }
+    for (const dy of [7, 34]) box(d.x0 * T + 1, d.y0 * T + dy, (d.x1 - d.x0) * T - 2, 2, '#77746a');
+  }
+  else { cx.globalAlpha = G.RM ? .45 : .44 + .09 * Math.sin(G.time * 4); box(d.x0 * T + 2, d.y0 * T + 2, (d.x1 - d.x0) * T - 4, (d.y1 - d.y0) * T - 2, A.amber); cx.globalAlpha = 1; }
+  box(d.x0 * T - 2, d.y0 * T - 3, (d.x1 - d.x0) * T + 4, 2, op ? A.amber : A.stone);
   // плита-ловушка на цепях и треснувшая плитка-спуск
   const sl = R.slab, cxp = (GSLAB.x0 + GSLAB.x1) / 2 * T;
-  for (const ox of [-6, 6]) for (let y = T; y < sl.y * T; y += 3) box(cxp + ox, y, 1, 2, '#6b7080');
-  box(GSLAB.x0 * T, sl.y * T, (GSLAB.x1 - GSLAB.x0) * T, T, '#140f1f'); box(GSLAB.x0 * T + 1, sl.y * T + 1, (GSLAB.x1 - GSLAB.x0) * T - 2, T - 2, '#5d5470'); box(GSLAB.x0 * T + 1, sl.y * T + 1, (GSLAB.x1 - GSLAB.x0) * T - 2, 1, '#857a9a');
-  if (sl.st === 'up' && R.stage >= 4) { box(GSLAB.x0 * T + 2, 6 * T - 1, (GSLAB.x1 - GSLAB.x0) * T - 4, 1, 'rgba(0,0,0,.45)'); const a = .4 + .4 * Math.sin(G.time * 6); cx.globalAlpha = a; box(GSLAB.trig * T - 6, 6 * T - 1, 12, 1, '#ff6b5b'); cx.globalAlpha = 1; }
+  for (const ox of [-6, 6]) for (let y = T; y < sl.y * T; y += 3) box(cxp + ox, y, 1, 2, '#80796e');
+  box(GSLAB.x0 * T, sl.y * T, (GSLAB.x1 - GSLAB.x0) * T, T, '#27231f'); box(GSLAB.x0 * T + 1, sl.y * T + 1, (GSLAB.x1 - GSLAB.x0) * T - 2, T - 2, '#6b5b4b'); box(GSLAB.x0 * T + 1, sl.y * T + 1, (GSLAB.x1 - GSLAB.x0) * T - 2, 1, '#9a876c');
+  if (sl.st === 'up' && R.stage >= 4) { box(GSLAB.x0 * T + 2, 6 * T - 1, (GSLAB.x1 - GSLAB.x0) * T - 4, 1, 'rgba(0,0,0,.45)'); const a = .4 + .4 * Math.sin(G.time * 6); cx.globalAlpha = a; box(GSLAB.trig * T - 6, 6 * T - 1, 12, 1, '#bb765e'); cx.globalAlpha = 1; }
   // факелы
-  for (const [x, y] of [[3, 9.6], [13, 9.4 - 6.4], [22, 3.5], [8, 3.4]]) { const f = Math.sin(G.time * 13 + x) > .3 ? 1 : 0; box(x * T + 7, y * T + 4, 2, 5, '#4a2f22'); box(x * T + 6, y * T - f, 4, 5, '#ff6b2b'); box(x * T + 7, y * T - 1 - f, 2, 4, '#ffb347'); }
-  // камешки сыплются с ускорением g
-  for (const p of R.peb) box(Math.round(p.x * T), Math.round(p.y * T), 1, Math.min(4, 1 + Math.round(p.vy / 4)), 'rgba(200,180,230,.7)');
+  for (const [x, y] of gravityTorches) G.academyFlame(cx, x * T + 8, Math.round(y * T), G.time);
+  // Pebbles retain their simulated positions and speeds.
+  for (const p of R.peb) {
+    const x = Math.round(p.x * T), y = Math.round(p.y * T), h = Math.min(4, 2 + Math.round(p.vy / 4));
+    box(x, y, 2, h, '#7b6b57'); box(x, y, 1, 1, '#b9a58a'); box(x + 1, y + h - 1, 1, 1, '#352d25');
+  }
   // след прошлого прыжка: цвет — какая была g в этот момент
   const tr = R.h.trail.length > 2 ? R.h.trail : R.lastTrail;
   if (tr) tr.forEach(([x, y, gi], i) => { if (i % 2 === 0) { cx.fillStyle = GCOL[gi]; cx.fillRect(Math.round(x * T), Math.round((y - .4) * T), 1, 1); } });
@@ -496,7 +606,7 @@ const RG = {
     if (R.stage === 4) t.push({ x: 9.75 * T, y: 4.6 * T, text: 'плита' });
     return t;
   },
-  quick: R => [R.crystal ? { v: `g = ${fmt(gNow(R))} м/с² · ${gName(R)}`, step: d => { R.gi = Math.max(0, Math.min(3, R.gi + Math.sign(d))); R.flash = .35; G.sfx.whoosh(); if (!R.h.on) R.used.mid = (R.used.mid || 0) + 1; } } : { v: 'g = 9,8 · Земля (нужен кристалл)', step: null, why: 'Сначала подбери кристалл гравитации' }],
+  quick: R => [R.crystal ? { v: `g = ${fmt(gNow(R))} м/с² · ${gName(R)}`, sounds: true, step: d => { const before = R.gi; R.gi = Math.max(0, Math.min(3, R.gi + Math.sign(d))); R.flash = .35; if (R.gi !== before) G.sfx.gravity(R.gi > before); if (!R.h.on) R.used.mid = (R.used.mid || 0) + 1; } } : { v: 'g = 9,8 · Земля (нужен кристалл)', step: null, why: 'Сначала подбери кристалл гравитации' }],
   liveQuick: true,
   controls(R) {
     return `<div class="grp"><p class="q">Кристалл гравитации</p><p class="note">${R.crystal ? `Сейчас g = ${fmt(gNow(R))} м/с² (${gName(R)}).` : 'Кристалл лежит у тебя под ногами.'} Меняй g клавишами Z и X — прямо на ходу и даже в прыжке.</p><p class="note">Луна 1,6 · Марс 3,7 · Земля 9,8 · Юпитер 24,8 м/с². Прыжок — W / ↑ / пробел. Цветной след показывает, какая g была в каждый момент прыжка.</p></div>`;
@@ -528,9 +638,16 @@ const RG = {
   miss: R => Math.floor(R.deaths / 3),
   life: 'На Луне g в 6 раз меньше земного, поэтому астронавты «Аполлона» передвигались длинными медленными прыжками. А на Юпитере тот же прыжок был бы в 2,5 раза короче, чем на Земле. Все тела — и герой, и камешки, и плита — падают с одним и тем же ускорением g.',
   simple: 'В игре нет сопротивления воздуха, а герой может чуть-чуть рулить в воздухе — в жизни без опоры направление не изменить. Шаг по земле не зависит от g. Формула L = v² / g верна только для прыжка под 45° при постоянной g и старте и посадке на одной высоте.',
+  bakeArt: gravBackdrop,
   drawUnder: gravDraw,
   objects: itemObjects,
-  lights: R => [[3 * T + 8, 9.6 * T, 60, 'rgba(255,150,60,.25)'], [13 * T + 8, 3 * T, 60, 'rgba(255,150,60,.22)'], [22 * T + 8, 3.5 * T, 60, 'rgba(255,150,60,.22)'], [8 * T + 8, 3.4 * T, 60, 'rgba(255,150,60,.22)'], [17.5 * T, 9.6 * T, 70, 'rgba(200,210,255,.08)'], ...(R.crystal ? [[R.h.x * T, (R.h.y - .5) * T, 34, 'rgba(157,107,255,.25)']] : [])],
+  lights: R => {
+    const lights = gravityTorches.map(([tx, ty], i) => [
+      tx * T + 8, ty * T, 64, .30 + (G.RM ? 0 : .023 * Math.sin(G.time * 7 + i))
+    ]);
+    if (R.crystal) lights.push([R.h.x * T, (R.h.y - .5) * T, 28, 'rgba(207,205,178,.13)']);
+    return lights;
+  },
   page(R) {
     const u = R.used, f = v => v == null ? '—' : fmt(v), s2 = u.s2 || [];
     return `<h3>Закон 2. Гравитация</h3><p>Все тела падают с одинаковым ускорением <b>g</b>, если не мешает воздух. На Земле g = 9,8 м/с², на Марсе — 3,7, на Луне — 1,6, на Юпитере — 24,8. Сила тяжести <b>F = m · g</b>.</p><div class="fml">L = v² / g</div><p>Чем меньше g, тем дольше полёт, а значит прыжок выше и дальше. Высота прыжка <b>h = v² / (2g)</b>, время полёта <b>t = 2v / g</b>, где v — скорость толчка вверх. Формула дальности L = v² / g верна только для прыжка под 45° при постоянной g, без воздуха и если старт и посадка на одной высоте. Когда ты менял g в полёте, работало более общее правило: скорость сохраняется, а дальше тело разгоняется вниз уже с новым ускорением.</p><div class="mine"><b>Что сделал ты:</b><br>Пропасть 5,5 м перелетел при g = ${f(u.s1)} м/с².<br>Под шипами: толчок при g = ${f(s2[0])}, посадка при g = ${f(s2[1])}${s2[0] != null && s2[0] !== s2[1] ? ' — ты сменил g прямо в полёте' : ''}.<br>Наверх на 6 м запрыгнул при g = ${f(u.s3)}.<br>Под плитой пробежал при g = ${f(u.s4)}: при слабой тяжести она падала дольше.</div>`;
@@ -593,7 +710,7 @@ const onPlate = (o, p) => !o.gone && Math.abs(o.x - p.x) < .45 && Math.abs(o.y -
 function magArrow(x0, y0, x1, y1, col, out) {
   const d = Math.hypot(x1 - x0, y1 - y0); if (d < 1) return;
   const ux = (x1 - x0) / d, uy = (y1 - y0) / d;
-  for (let s = 10; s < d - 8; s += 6) { const ph = ((G.time * 30 * (out ? 1 : -1)) % 6 + 6) % 6, t = s + ph; if (t > d - 8) continue; box(Math.round(x0 + ux * t), Math.round(y0 + uy * t), 2, 1, col); }
+  for (let s = 10; s < d - 8; s += 6) { const ph = G.RM ? 0 : ((G.time * 18 * (out ? 1 : -1)) % 6 + 6) % 6, t = s + ph; if (t > d - 8) continue; box(Math.round(x0 + ux * t), Math.round(y0 + uy * t), 2, 1, col); }
 }
 const R3 = {
   law: 'magnet', title: 'Комната 4. Железный склад', formula: 'N-S: тянутся',
@@ -616,7 +733,7 @@ const R3 = {
   goal: R => R.solved ? 'Выход открыт — иди к двери.' : R.stage === 1 ? 'Достань ключ из-за решётки слева внизу. F — включить перчатку.'
     : R.stage === 2 ? 'Доставь железный ящик на плиту справа от колонны. Ящик едет к тебе — встань так, чтобы провести его в обход.'
     : 'Загони блок-магнит на плиту в правом верхнем углу. Встать в угол нельзя — значит, тянуть не выйдет.',
-  quick: R => [{ toggle: 'сменить полюс', v: `полюс ${R.pole} · ${R.on ? 'перчатка включена' : 'перчатка выключена (F)'}`, step: d => { const was = R.pole; R.pole = R.pole === 'N' ? 'S' : 'N'; if (was !== R.pole && R.on && R.objs.some(o => !o.gone && o.kind !== 'mag' && o.F > .1)) R.ironSwap = (R.ironSwap || 0) + 1; if (R.ironSwap === 2) { R.ironSwap = 3; G.toast(SP + ': заметил? Железу всё равно, какой полюс: оно тянется к любому.', 7); } } }],
+  quick: R => [{ toggle: 'сменить полюс', sounds: true, v: `полюс ${R.pole} · ${R.on ? 'перчатка включена' : 'перчатка выключена (F)'}`, step: d => { const was = R.pole; R.pole = R.pole === 'N' ? 'S' : 'N'; G.sfx.polarity(R.pole === 'N'); if (was !== R.pole && R.on && R.objs.some(o => !o.gone && o.kind !== 'mag' && o.F > .1)) R.ironSwap = (R.ironSwap || 0) + 1; if (R.ironSwap === 2) { R.ironSwap = 3; G.toast(SP + ': заметил? Железу всё равно, какой полюс: оно тянется к любому.', 7); } } }],
   liveQuick: true,
   tags: R => {
     if (R.solved || G.cine) return [];
@@ -631,19 +748,19 @@ const R3 = {
   blockPx: (R, x, y) => R.objs.some(o => !o.gone && o.kind !== 'key' && Math.hypot(o.x * T - x, o.y * T - (y - 6)) < .9 * T),
   targets(R) {
     if (R.solved) return [];
-    return [{ x: G.P.x, y: G.P.y - 4, r: 999, key: 'F', noPrompt: true, label: R.on ? 'выключить перчатку' : 'включить перчатку', act() { R.on = !R.on; G.sfx.blip(); if (R.on) G.sfx.hum(); G.refresh(); } }];
+    return [{ x: G.P.x, y: G.P.y - 4, r: 999, key: 'F', noPrompt: true, label: R.on ? 'выключить перчатку' : 'включить перчатку', act() { R.on = !R.on; G.sfx.magnet(R.on); G.refresh(); } }];
   },
   run(R) {
     R.resets++;
     for (const o of R.objs) if (!o.gone && o.st >= R.stage && !(o.st === 2 && R.gateB)) { o.x = o.sx; o.y = o.sy; o.vx = o.vy = 0; }
-    G.sfx.page(); return 'Предметы этого испытания вернулись на места';
+    G.audio.silence(); G.sfx.plate(); return 'Предметы этого испытания вернулись на места';
   },
   update(R, dt) {
     if (G.cine || G.S.phase !== 'play') return;
     const n = Math.ceil(dt / .01); for (let i = 0; i < n; i++) magStep(R, dt / n);
     const [K, A, B] = R.objs, H = magHand();
     if (R.key && !R.gateA) { R.gateA = true; R.stage = 2; G.refresh(); R.rec.key = R.pole; G.sfx.door(); G.shake(1, .2); G.toast(SP + ': ключ у тебя, решётка открыта. Ключ железный — его тянет любой полюс.', 7); }
-    if (R.stage === 2 && onPlate(A, MP1) && Math.hypot(A.vx, A.vy) < .3) { R.gateB = true; R.stage = 3; G.refresh(); G.sfx.door(); G.sfx.chime(); G.toast(SP + ': ящик на плите, решётка справа на защёлке. Теперь блок-магнит.', 7); }
+    if (R.stage === 2 && onPlate(A, MP1) && Math.hypot(A.vx, A.vy) < .3) { R.gateB = true; R.stage = 3; G.refresh(); G.sfx.plate(); G.toast(SP + ': ящик на плите, решётка справа на защёлке. Теперь блок-магнит.', 7); }
     if (R.stage === 3 && onPlate(B, MP2) && Math.hypot(B.vx, B.vy) < .3 && !R.solved) { R.rec.push = R.lastPush; G.solve(); }
     // подсказки
     if (R.stage === 1 && !R.on && H.x < 5.5 && H.y > 8.5) { R.pullT += dt; if (R.pullT > 3 && !R.said.k1) { R.said.k1 = 1; G.toast(SP + ': ключ железный, а у тебя магнит. F — включить перчатку.', 7); } }
@@ -654,31 +771,55 @@ const R3 = {
       if (!toward) { const near = Math.abs(H.x - (B.x - .35)) + Math.abs(H.y - B.y) < Math.abs(H.x - (B.x + .35)) + Math.abs(H.y - B.y) ? 'N' : 'S'; R.lastPush = { glove: R.pole, face: near }; }
       if (toward) { R.pullT += dt; if (R.pullT > 2 && !R.said.m1) { R.said.m1 = 1; G.toast(SP + ': блок едет к тебе. А в угол не встать. Чтобы толкнуть, нужен тот же полюс, каким блок повёрнут к тебе.', 8); } }
     }
-    if (R.on && obj && obj.F > .3 && Math.hypot(obj.vx, obj.vy) > .3) { R.humT = (R.humT || 0) - dt; if (R.humT <= 0) { R.humT = .45; G.sfx.hum(); } }
   },
   miss: R => Math.floor(R.resets / 2),
   drawUnder(R) {
     G.drawPlate(9, 2, R.stage > 2, 1); G.drawPlate(22, 1, R.solved, 1);
-    // решётки: ключ проходит, ящик и герой — нет
-    for (const [tx, ty, v] of [[3, 9, 1], [3, 10, 1], [1, 11, 0], [2, 11, 0]]) { for (let k = 0; k < 4; k++) v ? box(tx * T + 6, ty * T + k * 4 + 1, 4, 2, '#7a7f92') : box(tx * T + k * 4 + 1, ty * T + 6, 2, 4, '#7a7f92'); v ? box(tx * T + 7, ty * T, 2, T, '#5a5f70') : box(tx * T, ty * T + 7, T, 2, '#5a5f70'); }
-    for (const [tx, ty, open, v] of [[6, 8, R.gateA, 0], [12, 4, R.gateB, 1]]) if (!open) for (let k = 1; k < T; k += 4) v ? box(tx * T + 3, ty * T + k, 10, 2, '#9aa3b8') : box(tx * T + k, ty * T + 1, 2, 14, '#9aa3b8');
+    // Bar mounts stay visible when the matching passage opens.
+    for (const [tx, ty, v] of [[3, 9, 1], [3, 10, 1], [1, 11, 0], [2, 11, 0]]) {
+      const x = tx * T, y = ty * T;
+      for (let k = 1; k < T; k += 4) {
+        if (v) { box(x + 5, y + k, 6, 2, '#555b5a'); box(x + 5, y + k, 5, 1, '#9b9e92'); }
+        else { box(x + k, y + 5, 2, 6, '#555b5a'); box(x + k, y + 5, 1, 5, '#9b9e92'); }
+      }
+      if (v) { box(x + 7, y, 2, T, '#3f4443'); box(x + 7, y, 1, T, '#7e8278'); }
+      else { box(x, y + 7, T, 2, '#3f4443'); box(x, y + 7, T, 1, '#7e8278'); }
+    }
+    for (const [tx, ty, open, v] of [[6, 8, R.gateA, 0], [12, 4, R.gateB, 1]]) {
+      const x = tx * T, y = ty * T;
+      for (const edge of [1, 13]) {
+        if (v) { box(x + edge, y, 2, T, '#464844'); box(x + edge, y, 1, T, '#a29b88'); }
+        else { box(x, y + edge, T, 2, '#464844'); box(x, y + edge, T, 1, '#a29b88'); }
+      }
+      if (open) continue;
+      for (let k = 1; k < T; k += 4) {
+        if (v) { box(x + 3, y + k, 10, 2, '#6e7472'); box(x + 3, y + k, 10, 1, '#b4b5a6'); }
+        else { box(x + k, y + 2, 2, 12, '#6e7472'); box(x + k, y + 2, 1, 12, '#b4b5a6'); }
+      }
+    }
     // поле перчатки: круг досягаемости и линии к предметам
     if (R.on && !R.solved) {
-      const H = magHand(), col = R.pole === 'N' ? '#ff6b5b' : '#5b9bff', hx = H.x * T, hy = H.y * T;
-      cx.globalAlpha = .25 + .1 * Math.sin(G.time * 5); cx.strokeStyle = col; cx.setLineDash([3, 4]); cx.beginPath(); cx.arc(hx, hy, MRANGE * T, 0, 6.28); cx.stroke(); cx.setLineDash([]); cx.globalAlpha = 1;
-      for (const o of R.objs) if (!o.gone && o.F > .08) { const out = (o.fx * (o.x - H.x) + o.fy * (o.y - H.y)) > 0; magArrow(hx, hy, o.x * T, o.y * T, out ? '#ffb0a0' : '#c9e0ff', out); }
+      const H = magHand(), col = G.poleColors[R.pole], hx = H.x * T, hy = H.y * T;
+      cx.globalAlpha = G.RM ? .44 : .40 + .06 * Math.sin(G.time * 5); cx.strokeStyle = col; cx.lineWidth = 1; cx.setLineDash([2, 5]); cx.beginPath(); cx.arc(hx, hy, MRANGE * T, 0, 6.28); cx.stroke(); cx.setLineDash([]); cx.globalAlpha = 1;
+      for (const o of R.objs) if (!o.gone && o.F > .08) { const out = (o.fx * (o.x - H.x) + o.fy * (o.y - H.y)) > 0; magArrow(hx, hy, o.x * T, o.y * T, out ? '#bb8273' : '#a0aeb1', out); }
     }
   },
   drawOver(R) {
-    if (R.on) { const H = magHand(), col = R.pole === 'N' ? '#ff6b5b' : '#5b9bff'; box(Math.round(H.x * T) - 4, Math.round(H.y * T) - 16, 9, 7, '#140f1f'); G.txt(R.pole, Math.round(H.x * T) - 1, Math.round(H.y * T) - 15, col); }
+    if (R.on) { const H = magHand(), col = G.poleColors[R.pole]; box(Math.round(H.x * T) - 4, Math.round(H.y * T) - 16, 9, 7, A.shadow); G.txt(R.pole, Math.round(H.x * T) - 1, Math.round(H.y * T) - 15, col); }
   },
   objects: R => R.objs.filter(o => !o.gone).map(o => [o.y * T + 7, () => {
     const px = o.x * T, py = o.y * T, hot = R.on && o.F > MF0;
-    if (o.kind === 'key') { G.drawShadow(px, py + 4, 6); box(Math.round(px) - 4, Math.round(py) - 2, 4, 4, '#140f1f'); box(Math.round(px) - 3, Math.round(py) - 1, 2, 2, '#f1c40f'); box(Math.round(px), Math.round(py), 5, 1, '#f1c40f'); box(Math.round(px) + 3, Math.round(py) + 1, 1, 2, '#f1c40f'); }
+    if (o.kind === 'key') { G.academyShadow(cx, px, py + 4, 7, 3); box(Math.round(px) - 4, Math.round(py) - 2, 4, 4, A.shadow); box(Math.round(px) - 3, Math.round(py) - 1, 2, 2, A.brass); box(Math.round(px), Math.round(py), 5, 1, A.brass); box(Math.round(px) + 3, Math.round(py) + 1, 1, 2, A.brass); }
     else G.drawCrate(px - 8, py - 8, o.kind);
-    if (hot) { cx.strokeStyle = 'rgba(255,255,255,.6)'; cx.strokeRect(Math.round(px) - 9.5, Math.round(py) - 9.5, 19, 19); }
+    if (hot) for (const dx of [-9, 6]) {
+      box(Math.round(px) + dx, Math.round(py) - 9, 3, 1, '#c2b7a2');
+      box(Math.round(px) + dx, Math.round(py) + 8, 3, 1, '#c2b7a2');
+    }
   }]),
-  lights: R => [...(R.on ? [[G.P.x, G.P.y - 6, 40, R.pole === 'N' ? 'rgba(255,90,80,.22)' : 'rgba(90,150,255,.22)']] : []), [MP1.x * T, MP1.y * T, 26, 'rgba(176,124,255,.25)'], [MP2.x * T, MP2.y * T, 26, 'rgba(176,124,255,.25)']],
+  lights: R => [
+    [MP1.x * T, MP1.y * T, 23, R.stage > 2 ? .18 : .07],
+    [MP2.x * T, MP2.y * T, 23, R.solved ? .18 : .07]
+  ],
   life: 'Магниты держат дверцу холодильника, крутят электромоторы, а кран с электромагнитом поднимает железный лом — и отпускает, когда ток выключают.',
   simple: 'В игре сила посчитана упрощённо и ограничена, а предметы не поворачиваются. Блок-магнит устроен как два полюса рядом, поэтому его сила слабеет с расстоянием быстрее, чем 1/d².',
   page(R) {
@@ -739,12 +880,11 @@ function ohmUpdate(R, dt) {
     }
   }
   if (carry) G.P.y += (R.py - y0) * T;
-  if (Ip > 0 && R.pv > .1) { R.humT -= dt; if (R.humT <= 0) { R.humT = .35; G.sfx.hum(); } }
   // ворота: тяжёлые, поднимаются от 1,2 А, больше 2,6 А — мотор греется; без тока сползают вниз
   const Ig = ohmFlow(R, 'gate');
   ohmHeat(R, 'gate', Ig, OM.gate.hot, .8, dt, ['Мотор ворот перегрелся: им хватает тока до 2,6 А. Чуть больше сопротивления.']);
   if (!R.latched) {
-    if (Ig >= OM.gate.start) { R.gh = Math.min(1, R.gh + OM.gate.k * (Ig - 1.1) * dt); R.humT -= dt; if (R.humT <= 0) { R.humT = .3; G.sfx.hum(); } }
+    if (Ig >= OM.gate.start) { R.gh = Math.min(1, R.gh + OM.gate.k * (Ig - 1.1) * dt); }
     else R.gh = Math.max(0, R.gh - .12 * dt);
     if (R.sw === 3 && Ig > 0 && Ig < OM.gate.start) { R.stallG += dt; if (R.stallG > 2.5) { R.stallG = -8; oTip(R, 'stallG', ['Ворота тяжелее платформы: их мотору нужен ток не меньше 1,2 А.', 'Сейчас ток меньше 1,2 А. Опусти сопротивление.']); } } else if (R.stallG > 0) R.stallG = 0; else R.stallG = Math.min(0, R.stallG + dt);
     if (R.gh >= 1) { R.latched = true; R.rec.gate = { I: Ig, U: ohmU(R), R: R.r }; G.sfx.door(); G.shake(2, .3); oSay(R, 'gate', 'Ворота на защёлке. Путь свободен.'); }
@@ -754,16 +894,16 @@ function ohmUpdate(R, dt) {
 // туман: мастерская тёмная, пока не загорится лампа
 let oFog = null;
 function ohmFog(R) {
-  const a = R.stage === 1 ? .62 * (1 - R.lampB) : .22 * (1 - R.lampB); if (a < .02) return;
+  const a = R.stage === 1 ? .38 * (1 - R.lampB) : .16 * (1 - R.lampB); if (a < .02) return;
   if (!oFog) { oFog = document.createElement('canvas'); oFog.width = 24 * T; oFog.height = 14 * T; }
   const f = oFog.getContext('2d'); f.globalCompositeOperation = 'source-over'; f.clearRect(0, 0, oFog.width, oFog.height);
-  f.fillStyle = `rgba(3,1,8,${a.toFixed(3)})`; f.fillRect(0, 0, oFog.width, oFog.height); f.globalCompositeOperation = 'destination-out';
+  f.fillStyle = `rgba(25,20,16,${a.toFixed(3)})`; f.fillRect(0, 0, oFog.width, oFog.height); f.globalCompositeOperation = 'destination-out';
   for (const [x, y, r] of [[G.P.x, G.P.y - 6, 52], [5 * T, 10.5 * T, 46], [14.8 * T, 10.4 * T, 34]]) { const g = f.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)'); f.fillStyle = g; f.fillRect(x - r, y - r, r * 2, r * 2); }
   cx.drawImage(oFog, 0, 0);
 }
 function oWire(pts, I, col) {
   const on = I > 0;
-  cx.strokeStyle = on ? col : '#4a3f2a'; cx.lineWidth = 2; cx.beginPath(); pts.forEach(([x, y], i) => i ? cx.lineTo(x * T, y * T) : cx.moveTo(x * T, y * T)); cx.stroke();
+  cable(pts, on, col);
   if (!on || G.RM) return;
   const seg = []; let len = 0;
   for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]) * T; seg.push(l); len += l; }
@@ -774,56 +914,51 @@ function oWire(pts, I, col) {
   }
 }
 const OW = { feed: [[3.5, 10.5], [7.5, 10.5]], lamp: [[8, 10.7], [18.5, 10.7], [18.5, 10.4]], plat: [[7.5, 10.1], [7.5, 3.6], [13.5, 3.6]], gate: [[7, 10.1], [7, 1.6], [8.4, 1.6]] };
-function heatBar(x, y, h) { if (h <= .02) return; box(x, y, 12, 3, '#140f1f'); box(x + 1, y + 1, Math.round(10 * Math.min(1, h)), 1, h > .6 ? '#ff6b5b' : '#f1a03c'); }
+function heatBar(x, y, h) { if (h <= .02) return; box(x, y, 12, 3, '#28251f'); box(x + 1, y + 1, Math.round(10 * Math.min(1, h)), 1, h > .6 ? '#bc725e' : A.amber); }
 function ohmDraw(R) {
   const I = R.sw ? ohmI(R) : 0;
   // рельсы в пропасти и трос
-  box(OPX * T + 2, 3 * T + 8, 1, 7 * T, '#4a4f60'); box((OPX + 2) * T - 3, 3 * T + 8, 1, 7 * T, '#4a4f60');
-  oWire(OW.feed, I, '#f1c40f'); oWire(OW.lamp, ohmFlow(R, 'lamp'), '#f1c40f'); oWire(OW.plat, ohmFlow(R, 'plat'), '#f1c40f'); oWire(OW.gate, ohmFlow(R, 'gate'), '#f1c40f');
+  box(OPX * T + 2, 3 * T + 8, 1, 7 * T, '#6d6559'); box((OPX + 2) * T - 3, 3 * T + 8, 1, 7 * T, '#6d6559');
+  oWire(OW.feed, I, A.amber); oWire(OW.lamp, ohmFlow(R, 'lamp'), A.amber); oWire(OW.plat, ohmFlow(R, 'plat'), A.amber); oWire(OW.gate, ohmFlow(R, 'gate'), A.amber);
   const py = Math.round(R.py * T), px = OPX * T;
   cx.strokeStyle = '#9aa3b8'; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(13 * T + 8, 3 * T + 10); cx.lineTo(px + 16, py + 2); cx.stroke();
   // платформа
-  box(px, py, 32, 32, '#140f1f'); box(px + 1, py + 1, 30, 30, '#5c6274'); box(px + 1, py + 1, 30, 2, '#8a90a2');
-  for (let k = 0; k < 4; k++) box(px + 3 + k * 7, py + 27, 4, 2, '#f1c40f');
-  [[3, 3], [27, 3]].forEach(([a, b]) => box(px + a, py + b, 2, 2, '#f1c40f'));
-  // мотор платформы на верхнем берегу
-  const pm = [13 * T + 8, 3 * T + 6], spin = G.RM ? 0 : (R.spin.plat += 0);
-  box(pm[0] - 7, pm[1] - 6, 14, 12, '#140f1f'); box(pm[0] - 6, pm[1] - 5, 12, 10, R.trip.plat > 0 ? '#5a1f1f' : '#4d5366');
-  for (let k = 0; k < 4; k++) { const a = R.spin.plat + k * Math.PI / 2; box(Math.round(pm[0] + Math.cos(a) * 3) - 1, Math.round(pm[1] + Math.sin(a) * 3) - 1, 2, 2, '#c7ccd8'); }
+  liftDeck(px, py, ohmFlow(R, 'plat') > 0);
+  const pm = [13 * T + 8, 3 * T + 6];
+  motor(...pm, G.RM ? 0 : R.spin.plat, ohmFlow(R, 'plat') > 0, R.trip.plat > 0);
   heatBar(pm[0] - 6, pm[1] - 10, R.heat.plat);
-  // мотор ворот
   const gm = [8.5 * T, 1.5 * T];
-  box(gm[0] - 7, gm[1] - 6, 14, 12, '#140f1f'); box(gm[0] - 6, gm[1] - 5, 12, 10, R.trip.gate > 0 ? '#5a1f1f' : '#4d5366');
-  for (let k = 0; k < 4; k++) { const a = R.spin.gate + k * Math.PI / 2; box(Math.round(gm[0] + Math.cos(a) * 3) - 1, Math.round(gm[1] + Math.sin(a) * 3) - 1, 2, 2, '#c7ccd8'); }
+  motor(...gm, G.RM ? 0 : R.spin.gate, ohmFlow(R, 'gate') > 0, R.trip.gate > 0);
   heatBar(gm[0] - 6, gm[1] + 7, R.heat.gate);
   // ворота: решётка поднимается вместе с R.gh
-  if (!R.solved) { const x0 = 10 * T, lift = Math.round(R.gh * 14); cx.save(); cx.beginPath(); cx.rect(x0, 2, 32, 15); cx.clip(); for (let x = x0 + 2; x < x0 + 32; x += 5) box(x, 2 - lift, 2, 15, '#7a7f92'); box(x0, 8 - lift, 32, 2, '#7a7f92'); cx.restore(); }
+  if (!R.solved) { const x0 = 10 * T, lift = Math.round(R.gh * 14); cx.save(); cx.beginPath(); cx.rect(x0, 2, 32, 15); cx.clip(); for (let x = x0 + 2; x < x0 + 32; x += 5) box(x, 2 - lift, 2, 15, '#9a9a8d'); box(x0, 8 - lift, 32, 2, '#9a9a8d'); cx.restore(); }
   // батарея: 4 элемента, горят вставленные
-  const hx = 3 * T, hy = 10 * T;
-  box(hx + 1, hy + 2, 14, 12, '#140f1f'); box(hx + 2, hy + 3, 12, 10, '#2b2f3d');
-  for (let k = 0; k < 4; k++) box(hx + 3 + k * 3, hy + 5, 2, 6, k < R.n ? '#f1c40f' : '#1a1c2c');
+  batteryBank(3 * T, 10 * T, R.n, I > 0);
   // реостат: ползунок показывает сопротивление
   const rx = 5 * T, ry = 10 * T;
-  box(rx + 1, ry + 2, 14, 12, '#140f1f'); box(rx + 2, ry + 3, 12, 10, '#3b2f28');
+  box(rx + 1, ry + 2, 14, 12, '#28251f'); box(rx + 2, ry + 3, 12, 10, '#3b2f28');
   cx.strokeStyle = '#c9a26a'; cx.beginPath(); cx.moveTo(rx + 3, ry + 10); for (let k = 0; k < 6; k++) cx.lineTo(rx + 4 + k * 2, ry + (k % 2 ? 11 : 8)); cx.stroke();
-  box(rx + 3 + Math.round((R.r - 1) / 11 * 9), ry + 4, 2, 4, '#f1c40f');
+  box(rx + 3 + Math.round((R.r - 1) / 11 * 9), ry + 4, 2, 4, A.amber);
   // переключатель: 4 положения
   const sx = 7 * T + 8, sy = 10 * T + 9;
-  box(sx - 7, sy - 7, 14, 12, '#140f1f'); box(sx - 6, sy - 6, 12, 10, '#3f4558');
-  const pos = [[-4, 2], [-2, -3], [2, -3], [4, 2]], cols = ['#6a4040', '#fff3a0', '#7fe0ff', '#f1c40f'];
-  pos.forEach(([a, b], i) => box(sx + a - 1, sy + b - 1, 2, 2, i === R.sw ? cols[i] : '#1a1c2c'));
-  cx.strokeStyle = '#e8e8f0'; cx.beginPath(); cx.moveTo(sx, sy + 3); cx.lineTo(sx + pos[R.sw][0], sy + pos[R.sw][1]); cx.stroke();
+  box(sx - 7, sy - 7, 14, 12, '#28251f'); box(sx - 6, sy - 6, 12, 10, '#5b5f56');
+  const pos = [[-4, 2], [-2, -3], [2, -3], [4, 2]], cols = ['#6a4040', A.paper, '#b8ab88', A.amber];
+  pos.forEach(([a, b], i) => box(sx + a - 1, sy + b - 1, 2, 2, i === R.sw ? cols[i] : '#33342d'));
+  cx.strokeStyle = A.paper; cx.beginPath(); cx.moveTo(sx, sy + 3); cx.lineTo(sx + pos[R.sw][0], sy + pos[R.sw][1]); cx.stroke();
   // амперметр: шкала 0–3 А, отметки — где трогаются и где греются механизмы
   const ax = 14 * T - 4, ay = 10 * T - 4, aw = 46, acx = ax + 23, acy = ay + 21, ang = v => Math.PI + Math.min(3, v) / 3 * Math.PI;
-  box(ax, ay, aw, 26, '#140f1f'); box(ax + 1, ay + 1, aw - 2, 24, '#3f4558'); box(ax + 3, ay + 3, aw - 6, 20, '#f6efdc');
+  box(ax, ay, aw, 26, '#28251f'); box(ax + 1, ay + 1, aw - 2, 24, '#5b5f56'); box(ax + 3, ay + 3, aw - 6, 20, '#f6efdc');
   cx.lineWidth = 1; cx.strokeStyle = '#8a8070'; cx.beginPath(); cx.arc(acx, acy, 15, Math.PI, 2 * Math.PI); cx.stroke();
-  for (const [v, c] of [[.4, '#3a8fd1'], [1.2, '#c99a10'], [1.6, '#c94a3c'], [2.6, '#c94a3c']]) { const a = ang(v); cx.strokeStyle = c; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(acx + Math.cos(a) * 12, acy + Math.sin(a) * 12); cx.lineTo(acx + Math.cos(a) * 17, acy + Math.sin(a) * 17); cx.stroke(); }
-  const na = ang(R.gI); cx.strokeStyle = '#140f1f'; cx.lineWidth = 1.5; cx.beginPath(); cx.moveTo(acx, acy); cx.lineTo(acx + Math.cos(na) * 15, acy + Math.sin(na) * 15); cx.stroke(); cx.lineWidth = 1;
+  for (const [v, c] of [[.4, '#71898c'], [1.2, '#a78452'], [1.6, '#9d5749'], [2.6, '#9d5749']]) { const a = ang(v); cx.strokeStyle = c; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(acx + Math.cos(a) * 12, acy + Math.sin(a) * 12); cx.lineTo(acx + Math.cos(a) * 17, acy + Math.sin(a) * 17); cx.stroke(); }
+  const na = ang(R.gI); cx.strokeStyle = '#28251f'; cx.lineWidth = 1.5; cx.beginPath(); cx.moveTo(acx, acy); cx.lineTo(acx + Math.cos(na) * 15, acy + Math.sin(na) * 15); cx.stroke(); cx.lineWidth = 1;
   G.txt('A', ax + 5, ay + 16, '#6a7188');
   // лампа
   const lx = 18 * T + 8, ly = 10 * T + 4, b = R.lampB;
-  box(lx - 1, ly + 2, 2, 10, '#4a4f60'); box(lx - 4, ly - 4, 8, 7, '#140f1f');
-  box(lx - 3, ly - 3, 6, 5, R.trip.lamp > 0 ? '#3a3040' : b > .05 ? `rgb(${Math.round(120 + 135 * b)},${Math.round(100 + 140 * b)},${Math.round(60 + 100 * b)})` : '#4a4250');
+  G.academyShadow(cx, lx, ly + 12, 11, 3);
+  box(lx - 5, ly + 10, 10, 2, '#473c30'); box(lx - 4, ly + 10, 8, 1, '#917654');
+  box(lx - 1, ly + 2, 2, 9, '#968267');
+  box(lx - 5, ly - 4, 10, 7, '#382e25'); box(lx - 4, ly - 5, 8, 1, '#b09164');
+  box(lx - 3, ly - 3, 6, 5, R.trip.lamp > 0 ? '#654436' : b > .05 ? `rgb(${Math.round(120 + 135 * b)},${Math.round(100 + 140 * b)},${Math.round(60 + 100 * b)})` : '#51483b');
   heatBar(lx - 6, ly - 9, R.heat.lamp);
 }
 const R4 = {
@@ -835,7 +970,7 @@ const R4 = {
   map: OMAP,
   start: [5, 12],
   intro: [[SP, 'Тёмная мастерская. Одна батарея на всё: лампу, платформу и ворота. Переключатель выбирает, куда пойдёт ток.']],
-  init: () => ({ n: 4, r: 6, sw: 0, stage: 1, okT: 0, lampB: 0, py: OBOT, pv: 0, pdir: -1, dock: 'bot', gh: 0, latched: false, heat: { lamp: 0, plat: 0, gate: 0 }, trip: { lamp: 0, plat: 0, gate: 0 }, spin: { plat: 0, gate: 0 }, spark: 0, sparkAt: 'lamp', gI: 0, humT: 0, stallP: 0, stallG: 0, said: {}, rec: {} }),
+  init: () => ({ n: 4, r: 6, sw: 0, stage: 1, okT: 0, lampB: 0, py: OBOT, pv: 0, pdir: -1, dock: 'bot', gh: 0, latched: false, heat: { lamp: 0, plat: 0, gate: 0 }, trip: { lamp: 0, plat: 0, gate: 0 }, spin: { plat: 0, gate: 0 }, spark: 0, sparkAt: 'lamp', gI: 0, stallP: 0, stallG: 0, said: {}, rec: {} }),
   scene: () => [
     { d: .7, focus: [12 * T, 6 * T, 200] },
     { say: 'Тёмная мастерская. Платформа застряла внизу, ворота наверху закрыты, провода мертвы.', focus: [11 * T, 5 * T, 120] },
@@ -847,9 +982,9 @@ const R4 = {
   quick: R => {
     const I = ohmI(R), tail = R.sw ? ` · I = ${fmt(I)} А` : ' · ток выключен';
     return [
-      { v: `переключатель: ${OSW[R.sw]}${tail}`, step: d => { R.sw = Math.max(0, Math.min(3, R.sw + Math.sign(d))); } },
+      { v: `переключатель: ${OSW[R.sw]}${tail}`, sounds: true, step: d => { const before = R.sw; R.sw = Math.max(0, Math.min(3, R.sw + Math.sign(d))); if (R.sw !== before) G.sfx.switch(); } },
       { v: `реостат: R = ${R.r} Ом${tail}`, step: d => { R.r = Math.max(1, Math.min(12, R.r + Math.sign(d))); } },
-      { v: `батарея: ${R.n} × 1,5 В = ${fmt(ohmU(R))} В${tail}`, step: d => { R.n = Math.max(1, Math.min(4, R.n + Math.sign(d))); } }];
+      { v: `батарея: ${R.n} × 1,5 В = ${fmt(ohmU(R))} В${tail}`, sounds: true, step: d => { const before = R.n; R.n = Math.max(1, Math.min(4, R.n + Math.sign(d))); if (R.n !== before) G.sfx.place(); } }];
   },
   liveQuick: true,
   invText: R => R.sw ? `Ток I = U / R = ${fmt(ohmU(R))} / ${R.r} = ${fmt(ohmI(R))} А → ${OSW[R.sw]}` : 'Переключатель выключен',
@@ -859,11 +994,11 @@ const R4 = {
     if (R.solved) return [];
     const near = (x, y) => ({ x: x * T + 8, y: y * T + 8, r: 24 });
     return [
-      { ...near(7, 10), label: `переключатель: ${OSW[(R.sw + 1) % 4]}`, act() { R.sw = (R.sw + 1) % 4; G.sfx.blip(); G.refresh(); } },
+      { ...near(7, 10), label: `переключатель: ${OSW[(R.sw + 1) % 4]}`, act() { R.sw = (R.sw + 1) % 4; G.sfx.switch(); G.refresh(); } },
       { ...near(5, 10), label: `реостат: больше R (${Math.min(12, R.r + 1)} Ом)`, act() { R.r = Math.min(12, R.r + 1); G.sfx.blip(); G.refresh(); } },
       { ...near(5, 10), key: 'F', label: `реостат: меньше R (${Math.max(1, R.r - 1)} Ом)`, act() { R.r = Math.max(1, R.r - 1); G.sfx.blip(); G.refresh(); } },
-      { ...near(3, 10), label: `батарея: ${R.n < 4 ? 'вставить элемент' : 'все 4 элемента на месте'}`, act() { R.n = Math.min(4, R.n + 1); G.sfx.place(); G.refresh(); } },
-      { ...near(3, 10), key: 'F', label: 'батарея: вынуть элемент', act() { R.n = Math.max(1, R.n - 1); G.sfx.pick(); G.refresh(); } }];
+      { ...near(3, 10), label: `батарея: ${R.n < 4 ? 'вставить элемент' : 'все 4 элемента на месте'}`, act() { const before = R.n; R.n = Math.min(4, R.n + 1); if (R.n !== before) G.sfx.place(); G.refresh(); } },
+      { ...near(3, 10), key: 'F', label: 'батарея: вынуть элемент', act() { const before = R.n; R.n = Math.max(1, R.n - 1); if (R.n !== before) G.sfx.pick(); G.refresh(); } }];
   },
   tags: R => {
     if (R.solved) return [];
@@ -886,7 +1021,7 @@ const R4 = {
     ohmFog(R);
   },
   objects: () => [],
-  lights: R => { const L = []; if (R.lampB > .05) L.push([18.5 * T, 10.2 * T, 40 + 120 * R.lampB, `rgba(255,220,140,${(.15 + .3 * R.lampB).toFixed(3)})`]); const I = R.sw ? ohmI(R) : 0; if (I > 0) L.push([7.5 * T, 10.5 * T, 30 + 20 * Math.min(2, I), 'rgba(241,196,15,.18)']); if (R.spark > 0) L.push([13.5 * T, 3.4 * T, 40, `rgba(255,200,120,${(R.spark * .5).toFixed(3)})`]); return L; },
+  lights: R => { const L = []; if (R.lampB > .05) L.push([18.5 * T, 10.2 * T, 40 + 120 * R.lampB, `rgba(255,220,140,${(.15 + .3 * R.lampB).toFixed(3)})`]); const I = R.sw ? ohmI(R) : 0; if (I > 0) L.push([7.5 * T, 10.5 * T, 30 + 20 * Math.min(2, I), 'rgba(231,179,108,.19)']); if (R.spark > 0) L.push([13.5 * T, 3.4 * T, 40, `rgba(255,200,120,${(R.spark * .5).toFixed(3)})`]); return L; },
   life: 'Поэтому в фонарике батарейки ставят одну за другой: напряжение складывается, и ток растёт. Предохранитель и автомат в щитке отключают ток, если он слишком большой. А регулятором сопротивления — реостатом — раньше меняли скорость трамваев.',
   simple: 'В игре батарея и провода идеальные, а сопротивление лампы и моторов уже входит в R. Скорость мотора, нагрев и «тяжесть» ворот — упрощённые игровые модели: в настоящем моторе ток зависит ещё и от того, как быстро он крутится.',
   page(R) {
@@ -970,37 +1105,67 @@ const R5 = {
   },
   drawOver: sparkDraw,
   objects: R => [[10 * T + 14, () => G.drawBall(R.ball.x * T, 10 * T + 8, R.ball.z)], ...R.crates.map(c => [c.ty * T + 15, () => G.drawCrate(c.fx * T, c.ty * T, c.kind)])],
-  lights: R => [...circuitLights(R), [C(4), 6 * T + 8, 26, 'rgba(176,124,255,.25)']],
+  lights: R => [...circuitLights(R), [C(4), 6 * T + 8, 26, .12]],
   page: () => '<h3>Экзамен главы сдан!</h3><p>Трение, магнит и закон Ома сработали вместе. Но дверь ведёт не наружу… а на космодром.</p>'
 };
 
 /* =========================================================
    Комната 6 (бонус). Космодром: первая космическая скорость
    ========================================================= */
-const PL = [{ name: 'Земля', g: 9.8, R: 6371, c1: '#2e6fd1', c2: '#3fae5a' }, { name: 'Марс', g: 3.7, R: 3390, c1: '#b5482e', c2: '#d9774a' }];
+const PL = [{ name: 'Земля', g: 9.8, R: 6371 }, { name: 'Марс', g: 3.7, R: 3390 }];
 PL.forEach(p => { p.v1 = Math.sqrt(p.g * p.R * 1000) / 1000; });
 const WX = 2 * T, WY = 2 * T, WW = 20 * T, WH = 5 * T, PCX = WX + WW / 2, PCY = WY + WH / 2, RP = 24, R0 = 30;
 const V0 = 2 * Math.PI * R0 / 2.4, GM = V0 * V0 * R0;   // круговая орбита у поверхности: один оборот за 2,4 с
 const orbOut = k => k < .95 ? 0 : k <= 1.05 ? 1 : k < Math.SQRT2 ? 2 : 3;
 const WIN = '#.' + 'W'.repeat(20) + '.#';
+const observatoryViews = [];
+function observatoryView(mission) {
+  if (observatoryViews[mission]) return observatoryViews[mission];
+  const canvas = document.createElement('canvas');
+  canvas.width = WW; canvas.height = WH;
+  const ctx = canvas.getContext('2d');
+  const p = (x, y, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); };
+  p(0, 0, WW, WH, '#192026');
+  for (let i = 0; i < 100; i++) {
+    const x = Math.floor(G.hash(i, 7) * WW), y = Math.floor(G.hash(3, i) * WH);
+    const star = i % 17 === 0;
+    p(x, y, 1, 1, star ? '#e5dac1' : i % 3 ? '#727e83' : '#454f58');
+    if (star) { p(x - 1, y, 1, 1, '#84949c'); p(x, y + 1, 1, 1, '#84949c'); }
+  }
+  const px = PCX - WX, py = PCY - WY - 1;
+  for (let i = 0; i < 40; i++) {
+    const a = i / 40 * 2 * Math.PI;
+    p(Math.round(px + Math.cos(a) * R0), Math.round(py + Math.sin(a) * R0), 1, 1, '#a78e6a');
+  }
+  const sea = ['#263b48', '#38566b', '#4f768e', '#6d9eae', '#93b7bd'];
+  const land = ['#39463f', '#4c6252', '#647e64', '#84956d', '#b5b188'];
+  const rock = ['#51372f', '#765046', '#9a6652', '#bb8262', '#d4a183'];
+  const sand = ['#634739', '#86634e', '#ab7d5e', '#ce9e76', '#e0b48c'];
+  for (let y = -RP; y <= RP; y++) for (let x = -RP; x <= RP; x++) {
+    const dist = x * x + y * y;
+    if (dist > RP * RP) continue;
+    const z = Math.sqrt(RP * RP - dist), sun = (-.52 * x - .41 * y + .73 * z) / RP;
+    const shade = Math.min(4, Math.max(0, Math.floor((sun + .21) * 4.35)));
+    const ridges = Math.sin(x * .20 + y * .08 + z * .11) + Math.sin(y * .31 - z * .13) + Math.cos((x - y) * .15);
+    const color = mission ? (ridges > .25 ? sand : rock) : (ridges > .55 ? land : sea);
+    const rim = dist > (RP - 1.4) ** 2 && sun > .23;
+    const cloud = !mission && shade > 1 && Math.sin(y * .5 + Math.sin(x * .16)) + Math.sin(x * .24 - y * .07) > 1.65;
+    p(px + x, py + y, 1, 1, rim ? (mission ? '#d0a17f' : '#b6cad0') : cloud ? '#b9c6b8' : color[shade]);
+  }
+  observatoryViews[mission] = canvas;
+  return canvas;
+}
 function spaceDraw(R) {
-  const P = PL[R.mission], t = G.time;
-  box(WX - 3, WY - 1, WW + 6, WH + 4, '#07040d'); box(WX - 2, WY, WW + 4, WH + 2, '#5a3d8a');
+  box(WX - 3, WY - 1, WW + 6, WH + 4, '#302b26');
+  box(WX - 2, WY, WW + 4, WH + 2, '#716658');
+  box(WX - 1, WY, WW + 2, 2, '#ad9b80');
+  cx.drawImage(observatoryView(R.mission), WX, WY + 1);
   cx.save(); cx.beginPath(); cx.rect(WX, WY + 1, WW, WH); cx.clip();
-  box(WX, WY, WW, WH + 2, '#04020a');
-  for (let k = 0; k < 70; k++) { const hx = G.hash(k, 7), hy = G.hash(3, k), tw = G.RM ? 1 : (Math.sin(t * 2 + k) + 1) / 2; box(WX + ((hx * WW) | 0), WY + 1 + ((hy * WH) | 0), 1, 1, tw > .5 ? '#ffffff' : '#7a6aa8'); }
-  // целевая орбита
-  for (let a = 0; a < 6.28; a += .2) box(Math.round(PCX + Math.cos(a) * R0), Math.round(PCY + Math.sin(a) * R0), 1, 1, 'rgba(241,196,15,.5)');
-  // планета
-  cx.fillStyle = 'rgba(160,200,255,.18)'; cx.beginPath(); cx.arc(PCX, PCY, RP + 3, 0, 7); cx.fill();
-  cx.fillStyle = P.c1; cx.beginPath(); cx.arc(PCX, PCY, RP, 0, 7); cx.fill();
-  cx.fillStyle = P.c2; for (let k = 0; k < 7; k++) { const a = G.hash(k, R.mission + 1) * 6.28, r = G.hash(R.mission + 2, k) * RP * .75; cx.beginPath(); cx.arc(PCX + Math.cos(a) * r, PCY + Math.sin(a) * r, 3 + G.hash(k, k) * 5, 0, 7); cx.fill(); }
-  cx.fillStyle = 'rgba(0,0,0,.35)'; cx.beginPath(); cx.arc(PCX + 7, PCY + 5, RP, 0, 7); cx.arc(PCX, PCY, RP, 0, 7, true); cx.fill();
-  // спутник и след
+  // Satellites and trajectories are still drawn from the live simulation.
   const o = R.orb;
   if (o && o.phase !== 'lift') {
-    cx.fillStyle = '#c9a6ff'; o.trail.forEach(([x, y], i) => { if (i % 2 === 0) cx.fillRect(Math.round(PCX + x), Math.round(PCY + y), 1, 1); });
-    if (!o.crash && !o.gone) { const x = Math.round(PCX + o.x), y = Math.round(PCY + o.y); box(x - 1, y - 1, 3, 3, '#ffffff'); box(x - 4, y, 3, 1, '#4fa3ff'); box(x + 2, y, 3, 1, '#4fa3ff'); }
+    cx.fillStyle = '#d1c0a4'; o.trail.forEach(([x, y], i) => { if (i % 2 === 0) cx.fillRect(Math.round(PCX + x), Math.round(PCY + y), 1, 1); });
+    if (!o.crash && !o.gone) { const x = Math.round(PCX + o.x), y = Math.round(PCY + o.y); box(x - 1, y - 1, 3, 3, A.paper); box(x - 4, y, 3, 1, '#83a3b1'); box(x + 2, y, 3, 1, '#83a3b1'); }
     if (o.crash) for (let k = 0; k < 10; k++) { const a = G.hash(k, 9) * 6.28, r = Math.min(1, o.ct * 3) * (4 + G.hash(9, k) * 6); box(Math.round(PCX + o.cxp + Math.cos(a) * r), Math.round(PCY + o.cyp + Math.sin(a) * r), 1, 1, k % 2 ? '#ffb347' : '#fff3a0'); }
   }
   cx.restore();
@@ -1009,12 +1174,22 @@ function rocketDraw(R) {
   const x = C(10), base = 10 * T + 13, o = R.orb, lift = o && o.phase === 'lift' ? o.t * o.t * 260 : o ? 999 : 0;
   if (lift > 300) return;
   const y = Math.round(base - lift);
-  if (lift > 0) { const f = G.RM ? 0 : (G.time * 20 | 0) % 2; box(x - 3, y, 6, 4 + f * 2, '#ff6b2b'); box(x - 2, y, 4, 3 + f, '#fff3a0'); }
-  box(x - 5, y - 24, 10, 22, '#140f1f'); box(x - 4, y - 22, 8, 20, '#e8e8f0'); box(x - 4, y - 22, 2, 20, '#ffffff');
-  box(x - 3, y - 27, 6, 4, '#140f1f'); box(x - 2, y - 27, 4, 4, '#c0392b'); box(x - 1, y - 29, 2, 2, '#c0392b');
-  box(x - 2, y - 17, 4, 4, '#140f1f'); box(x - 1, y - 16, 2, 2, '#4fa3ff');
-  box(x - 8, y - 8, 4, 7, '#c0392b'); box(x + 4, y - 8, 4, 7, '#c0392b');
-  if (!lift) for (let k = 0; k < 3; k++) box(x - 4 + k * 3, y - 5, 2, 2, k < R.fuel ? '#5fe08a' : '#2b2f3d');
+  if (lift > 0) {
+    const flicker = G.RM ? 0 : (G.time * 20 | 0) % 2;
+    box(x - 3, y, 6, 4 + flicker * 2, '#a9653c'); box(x - 2, y, 4, 3 + flicker, A.amber);
+    box(x - 1, y, 2, 2 + flicker, A.paper);
+  } else G.academyShadow(cx, x, y, 15, 3);
+  box(x - 5, y - 24, 10, 22, '#332e27'); box(x - 4, y - 22, 8, 20, '#afbbc0');
+  box(x - 3, y - 23, 5, 17, '#e0dccc'); box(x - 3, y - 22, 2, 17, '#f2ead5');
+  box(x - 3, y - 27, 6, 4, '#6a413b'); box(x - 2, y - 27, 4, 3, '#a65f52');
+  box(x - 1, y - 29, 2, 2, '#bf806b');
+  box(x - 3, y - 18, 6, 6, '#73796f'); box(x - 2, y - 17, 4, 4, '#3d5664');
+  box(x - 2, y - 17, 2, 1, '#b4c9cb');
+  for (const dx of [-8, 4]) {
+    box(x + dx, y - 8, 4, 7, '#6e433b'); box(x + dx + 1, y - 7, 2, 4, '#ae6b57');
+  }
+  box(x - 4, y - 4, 8, 3, '#575b56');
+  if (!lift) for (let k = 0; k < 3; k++) box(x - 4 + k * 3, y - 5, 2, 2, k < R.fuel ? A.amber : '#373c38');
 }
 const R6 = {
   law: 'orbit', title: 'Бонус. Космодром', music: 'space', stable: true, formula: 'v1 = √(g·R)',
@@ -1060,7 +1235,7 @@ const R6 = {
   run(R) {
     if (R.fuel < 3) return `Заправь ракету: топливо ${R.fuel} из 3`;
     R.orb = { phase: 'lift', t: 0, k: R.v / PL[R.mission].v1, trail: [], x: 0, y: -R0, vx: 0, vy: 0, crash: false, gone: false, ct: 0, end: 0 };
-    G.sfx.rise(); return true;
+    G.sfx.ignition(); return true;
   },
   simUpdate(R, dt) {
     const o = R.orb; o.t += dt;
@@ -1089,7 +1264,7 @@ const R6 = {
   reset(R) { R.orb = null; },
   drawUnder: spaceDraw,
   objects: R => [...itemObjects(R), [10 * T + 13, () => rocketDraw(R)]],
-  lights: R => { const L = [[PCX, PCY, 60, 'rgba(120,170,255,.18)']]; if (R.orb && R.orb.phase === 'lift') L.push([C(10), 10 * T + 13 - R.orb.t * R.orb.t * 260, 40, 'rgba(255,150,60,.5)']); return L; },
+  lights: R => { const L = [[PCX, PCY, 45, 'rgba(150,177,184,.08)']]; if (R.orb && R.orb.phase === 'lift') L.push([C(10), 10 * T + 13 - R.orb.t * R.orb.t * 260, 40, 'rgba(255,150,60,.5)']); return L; },
   page(R) {
     const [e, m] = R.done;
     return `<h3>Закон 6. Первая космическая скорость</h3><p>Чтобы летать вокруг планеты по кругу и не падать, нужна скорость <b>v₁</b>. Она зависит от силы тяжести g и радиуса планеты R.</p><div class="fml">v₁ = √(g · R)</div><p>Медленнее — спутник падает. Быстрее — орбита вытягивается. Если скорость больше <b>второй космической v₂ = √2 · v₁</b> (у Земли 11,2 км/с), спутник улетает навсегда.</p><div class="mine"><b>Что сделал ты:</b><br>Земля: орбита при v = ${fmt(e)} км/с (точно: 7,9 км/с)<br>Марс: орбита при v = ${fmt(m)} км/с (точно: 3,5 км/с)${R.seen[3] ? '<br>А ещё ты разогнался до второй космической и отправил спутник в дальний космос.' : ''}</div>`;
