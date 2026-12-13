@@ -12,7 +12,7 @@ G.loadRoom = i => {
   G.P.z = 0; G.P.sc = 1; G.slow = 0; G.fx = null;
   G.bake(); G.playing = false; G.book.toggle(false); G.book.show('task'); G.refresh(); G.music.play(G.room.music || 'dungeon'); G.parts = []; G.banner = null;
   const intro = G.room.scene ? cb => G.playScene(G.room.scene(G.R), cb) : cb => G.dialog(G.room.intro, cb);
-  intro(() => askGuess(() => { G.playing = true; const tb = matchMedia('(pointer:coarse)').matches ? 'Кнопка «Учебник»' : 'Учебник (Tab)', run = matchMedia('(pointer:coarse)').matches ? 'кнопка «Запуск»' : 'R'; const tip = G.room.quick ? 'Z / X — меняй настройку, C — следующая, R — запуск' : G.room.run ? 'Запуск опыта — ' + run : i === 0 ? tb + ': задание и страницы' : ''; if (tip) G.toast(tip, 4); G.refresh(); }));
+  intro(() => askGuess(() => { G.playing = true; const tb = matchMedia('(pointer:coarse)').matches ? 'Кнопка «Учебник»' : 'Учебник (Tab)', run = matchMedia('(pointer:coarse)').matches ? 'кнопка «Запуск»' : 'R'; const tip = G.room.quick ? (matchMedia('(pointer:coarse)').matches ? 'Кнопки − и + внизу меняют настройку, ▸ — следующая' : 'Z / X — меняй настройку, C — следующая, R — запуск') : G.room.run ? 'Запуск опыта — ' + run : i === 0 ? (matchMedia('(pointer:coarse)').matches ? 'Джойстик слева, до упора — бег. Нажми на предмет, чтобы взять или поставить' : tb + ': задание и страницы') : ''; if (tip) G.toast(tip, i === 0 ? 6 : 4); G.refresh(); }));
 };
 
 // Догадка в начале комнаты: room.guess = { q, opts, r, why }. Ничего не блокирует, ответ раскрывается на странице учебника.

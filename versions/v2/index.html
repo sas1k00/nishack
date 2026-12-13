@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Параграф. Подземелье законов</title>
+<meta name="claude:search" content="Пиксельная игра-головоломка с видом сверху: герой в красном капюшоне проходит комнаты фиолетового подземелья внутри учебника физики. В каждой комнате закон — рычаг, трение, магнит, закон Ома — открывается через квест и эксперимент, а учебник справа записывает страницу и даёт новый инструмент. Похоже на Soul Knight и Zelda, но вместо боя — физика.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#07040d;--ink:#efe6ff;--mut:#a897c9;--vio:#b07cff;--gold:#f1c40f;--stone:#1a1229;--stone2:#241838;--edge:#07040d;--line:#5a3d8a;--glass:rgba(12,7,22,.86);--px:"Press Start 2P",monospace}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:11px/1.8 var(--px);overflow:hidden;-webkit-font-smoothing:none}
+b,strong{color:var(--gold);font-weight:400}
+/* поле игры — всё окно */
+.stage,.screen{position:fixed;inset:0}
+#g{display:block;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges}
+#tags{position:absolute;inset:0;pointer-events:none}
+.tag{position:absolute;transform:translate(-50%,-100%);background:var(--glass);border:2px solid var(--gold);color:#fff3c4;font:clamp(7px,.75vw,10px)/1.4 var(--px);padding:3px 6px;white-space:nowrap}
+.tag.below{transform:translate(-50%,0)}
+.tag.side{transform:translate(0,-50%)}
+/* пиксельная рамка */
+.px{background:var(--stone);border:3px solid var(--edge);box-shadow:inset 0 0 0 2px var(--line),inset 0 0 0 4px var(--edge),0 4px 0 var(--edge)}
+/* верх: задание и кнопки */
+.hudtop{position:fixed;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;pointer-events:none;z-index:5}
+.goalbar{pointer-events:auto;cursor:pointer;max-width:min(560px,58vw);padding:9px 12px;font-size:10px;line-height:1.7}
+.goalbar:empty{display:none}
+.goalbar b{display:block;color:var(--vio);font-size:9px;margin-bottom:2px}
+.tools{display:flex;gap:8px;pointer-events:auto;margin-left:auto}
+#bookBtn{position:relative}
+#bookBtn .dot{position:absolute;top:-10px;right:-10px;width:22px;height:22px;background:var(--gold);color:#140f1f;border:2px solid var(--edge);font-size:10px;line-height:18px;display:none}
+#bookBtn.need .dot{display:block}
+@media (prefers-reduced-motion:no-preference){#bookBtn.need .dot{animation:blink 1s steps(2) infinite}}
+@keyframes blink{50%{opacity:.3}}
+/* низ: подсказка и сумка */
+.hudbot{position:fixed;left:10px;right:10px;bottom:10px;display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px 10px;pointer-events:none;z-index:5;font-size:10px}
+.hudbot>span:not(:empty){background:var(--glass);border:2px solid var(--edge);padding:6px 10px}
+#hint{color:var(--gold)}
+.hudbot .k{margin-left:auto;color:var(--mut);font-size:9px}
+kbd{font:9px var(--px);padding:1px 4px;border:2px solid var(--line);color:var(--ink);background:var(--stone2)}
+#toast{position:fixed;left:50%;bottom:56px;transform:translateX(-50%);z-index:6;max-width:min(760px,calc(100% - 24px));background:var(--glass);border:3px solid var(--vio);box-shadow:0 4px 0 var(--edge);color:#fff;padding:10px 16px;font:clamp(9px,.9vw,12px)/1.7 var(--px);pointer-events:none;opacity:0;transition:opacity .2s;text-align:center}
+#toast.on{opacity:1}
+/* окна */
+#modal{position:fixed;inset:0;display:none;padding:14px;z-index:20}
+#modal.on{display:grid}
+#modal.dlg{align-items:end;justify-items:center}
+#modal.card{place-items:center;background:rgba(4,2,8,.66)}
+.box{width:100%;max-width:720px;max-height:100%;overflow:auto;padding:18px 20px;color:var(--ink);background:var(--stone);border:3px solid var(--edge);box-shadow:inset 0 0 0 2px var(--line),inset 0 0 0 4px var(--edge),0 6px 0 var(--edge);font-size:11px;line-height:1.9}
+.box.paper{box-shadow:inset 0 0 0 2px var(--gold),inset 0 0 0 4px var(--edge),0 6px 0 var(--edge)}
+#modal.dlg .box{max-width:900px;cursor:pointer;margin-bottom:46px}
+.who{color:var(--vio);font-size:10px}
+.say{font-size:clamp(10px,1vw,13px);line-height:1.9;margin:.4em 0 0}
+.next{float:right;color:var(--mut);font-size:8px}
+.box h3{font:clamp(13px,1.3vw,17px)/1.5 var(--px);margin:0 0 10px;color:var(--gold)}
+.box p{margin:.5em 0}
+.box .big{font-size:14px;min-width:7em;text-align:center;color:var(--gold)}
+.box .q{margin:1em 0 0}
+.box .note,.note{color:var(--mut);font-size:9px;line-height:1.7}
+.opts{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;align-items:center}
+/* пиксельные кнопки */
+button{font:10px/1.4 var(--px);min-height:44px;padding:0 14px;color:#fff;background:#3a2766;border:3px solid var(--edge);border-radius:0;box-shadow:inset -3px -3px 0 #22163f,inset 3px 3px 0 #6b4cb3;cursor:pointer}
+button:hover{background:#4a3285}
+button:active{box-shadow:inset 3px 3px 0 #22163f,inset -3px -3px 0 #6b4cb3}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.sel,.box.paper button.sel{background:var(--gold);color:#1a1229;box-shadow:inset -3px -3px 0 #a8850a,inset 3px 3px 0 #ffe27a}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.fml{font:clamp(12px,1.2vw,15px)/1.6 var(--px);text-align:center;margin:12px 0;padding:12px 8px;background:#0d0817;color:#e6d2ff;border:2px solid var(--line);text-shadow:0 0 8px rgba(176,124,255,.7)}
+.mine{background:#21180c;border:2px solid #8a6a1a;padding:10px 12px;margin-top:10px;color:#f6e7b8}
+.mine b{color:var(--gold)}
+table.res{border-collapse:collapse;width:100%;margin:10px 0}
+table.res td,table.res th{border-bottom:2px solid var(--line);padding:8px;text-align:left;font-weight:400}
+.ok{color:#6fe38a}.no{color:#ff6b5b}
+.box.cut{position:relative;max-width:900px;cursor:pointer;margin-bottom:24px;min-height:120px}
+.box.cut .who{min-height:1.4em;padding-right:150px}
+.box.cut .say{min-height:3.8em}
+.skip{position:absolute;top:10px;right:12px;min-height:34px;font-size:8px;padding:0 10px}
+.incut .hudbot,.incut #bookBtn,.incut #toast{display:none}
+/* пока открыто окно, кнопки музыки и экрана остаются над ним и нажимаются */
+.modal-on .hudtop{z-index:21}
+.modal-on #goalBar,.modal-on #bookBtn{visibility:hidden}
+.incine .hudbot,.incine #bookBtn,.incine #toast,.incine #goalBar,.incine #tags,.incine .pad{display:none!important}
+#modal.cine{background:none}
+#modal.cine .box{margin-bottom:28px}
+canvas.ill{display:block;width:100%;height:120px;margin:4px 0 10px;background:#0d0817;border:2px solid var(--line);image-rendering:auto}
+.qimg{display:block;width:100%;max-width:420px;margin:6px auto 4px;background:#0d0817;border:2px solid var(--line)}
+@media (prefers-reduced-motion:no-preference){#bookBtn.got{animation:got .5s steps(4) 3}}
+@keyframes got{50%{transform:scale(1.18);background:var(--gold);color:#140f1f}}
+.stars{font:28px/1 system-ui,"Segoe UI Symbol","DejaVu Sans",sans-serif;color:var(--gold);text-align:center;letter-spacing:6px;margin:0 0 8px;text-shadow:0 3px 0 #07040d}
+.stars span{color:#3a3048}
+@media (prefers-reduced-motion:no-preference){.stars{animation:pop .5s steps(5)}}
+@keyframes pop{0%{transform:scale(.4)}70%{transform:scale(1.15)}100%{transform:scale(1)}}
+/* учебник — меню справа */
+.book{position:fixed;top:0;right:0;bottom:0;width:min(420px,94vw);z-index:10;overflow:auto;padding:16px 18px 22px;font-size:10px;line-height:1.85;transform:translateX(105%);visibility:hidden;transition:transform .25s steps(6),visibility 0s .25s;background:var(--stone) repeating-linear-gradient(0deg,transparent 0 15px,rgba(0,0,0,.18) 15px 16px);border-left:4px solid var(--edge);box-shadow:inset 3px 0 0 var(--line),-8px 0 0 rgba(0,0,0,.35)}
+.book.open{transform:none;visibility:visible;transition:transform .25s steps(6)}
+@media (prefers-reduced-motion:reduce){.book,.book.open{transition:none}}
+.bhead{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:3px solid var(--line);padding-bottom:10px}
+.bhead .run{margin:0;color:var(--mut);font-size:9px}
+.bhead button{min-width:44px;padding:0}
+.book h2{font:12px/1.4 var(--px);margin:16px 0 8px;color:var(--vio)}
+.btabs{display:flex;gap:8px;margin:12px 0 10px}
+.btabs button{flex:1;min-height:40px;font-size:10px;position:relative}
+.btabs button[aria-selected="true"]{background:var(--gold);color:#1a1229;box-shadow:inset -3px -3px 0 #a8850a,inset 3px 3px 0 #ffe27a}
+.newp{position:absolute;top:-9px;right:-6px;background:#c0392b;color:#fff;font-size:7px;line-height:1;padding:3px 4px;border:2px solid var(--edge)}
+#goal{font-size:11px;color:var(--ink);margin:4px 0 10px}
+.book h2::before{content:"▸ ";color:var(--gold)}
+#goal{margin:0}
+#ctl{margin-top:8px}
+#ctl .grp{border-top:2px dashed var(--line);padding-top:10px;margin-top:10px}
+#ctl .q{margin:0 0 8px;color:var(--ink)}
+#ctl .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#ctl button{min-height:40px;font-size:9px;padding:0 10px}
+#ctl button.run{background:#2f7d3a;box-shadow:inset -3px -3px 0 #1c4d24,inset 3px 3px 0 #5fbf6c;font-size:11px;min-height:48px;padding:0 18px}
+#ctl button.run:disabled{background:#3a3048;box-shadow:none}
+#ctl input[type=range]{flex:1 1 140px;accent-color:var(--gold);height:28px}
+#ctl .val{min-width:7em;color:var(--gold)}
+#ctl .note{margin:8px 0 0}
+#fig{display:block;width:100%;height:170px;background:#0d0817;border:2px solid var(--line)}
+.bars{display:grid;gap:8px;margin-top:8px;font-size:9px}
+.bars div{display:grid;grid-template-columns:11em minmax(0,1fr);align-items:center;gap:8px}
+.bars i{height:12px;background:#0d0817;border:2px solid var(--line)}
+.bars b{display:block;height:100%;width:0;transition:width .25s}
+#b1{background:#8f8cc9}#b2{background:var(--gold)}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}
+.tabs button{min-height:38px;font-size:9px;padding:0 10px}
+.tabs button.on{background:var(--gold);color:#1a1229;box-shadow:inset -3px -3px 0 #a8850a,inset 3px 3px 0 #ffe27a}
+.tabs button:disabled{opacity:1;color:var(--mut);background:transparent;box-shadow:none;border-style:dashed;border-color:var(--line)}
+.page.empty{color:var(--mut);border:2px dashed var(--line);padding:10px 12px}
+.page h3{font:11px/1.5 var(--px);margin:0 0 6px;color:var(--gold)}
+.page p{margin:.4em 0}
+.howto{margin-top:16px;border-top:3px solid var(--line);padding-top:10px}
+.howto summary{cursor:pointer;color:var(--vio);min-height:32px}
+.howto ul{margin:6px 0 0;padding-left:1.4em}
+.howto li{margin:.4em 0}
+.rot{display:none;position:fixed;left:50%;top:110px;transform:translateX(-50%);z-index:4;color:var(--mut);font-size:9px;text-align:center;width:max-content;max-width:90vw;background:var(--glass);padding:6px 10px}
+/* сенсорное управление: джойстик слева, круглые кнопки справа */
+.pad{display:none;position:fixed;inset:0;z-index:7;pointer-events:none}
+.pad button{position:absolute;pointer-events:auto;padding:0;border-radius:50%;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-size:9px;line-height:1.7;opacity:.5;transition:opacity .15s}
+.pad button.on{opacity:.95}
+.pad .a{right:8px;bottom:10px;width:66px;height:66px;background:#7a2b2b;box-shadow:inset -4px -4px 0 #4d1818,inset 4px 4px 0 #b04a4a}
+.pad .p{right:8px;bottom:84px;width:66px;height:66px;font-size:7px;background:#8a6a10;box-shadow:inset -4px -4px 0 #5a4508,inset 4px 4px 0 #c49a24}
+.pad .f{right:8px;bottom:158px;width:66px;height:38px;border-radius:19px;font-size:8px;opacity:.9;background:#2f7d3a;box-shadow:inset -3px -3px 0 #1c4d24,inset 3px 3px 0 #5fbf6c}
+/* джойстик стоит в углу, а при касании левой части экрана появляется под пальцем */
+.stick{position:absolute;left:22px;bottom:22px;width:110px;height:110px;border-radius:50%;background:rgba(12,7,22,.35);border:3px solid rgba(176,124,255,.45);opacity:.55}
+.stick.act{opacity:1;bottom:auto}
+.stick .knob{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px 0 0 -25px;border-radius:50%;background:#b07cff;box-shadow:inset -3px -3px 0 #6b4cb3,0 0 10px rgba(176,124,255,.6)}
+#g{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+@media (pointer:coarse){.pad{display:block}.goalbar{pointer-events:none;opacity:.9}.hudbot{bottom:170px}.hudbot .k,.tools .kb{display:none}#toast{bottom:220px}#modal.dlg .box{margin-bottom:0}}
+@media (pointer:coarse) and (orientation:landscape){.hudbot{bottom:10px;left:150px;right:90px;justify-content:center}#toast{bottom:120px}}
+@media (pointer:coarse) and (orientation:portrait){.rot{display:block}}
+@media (max-width:700px){.goalbar{font-size:8px}.tools button{font-size:8px;padding:0 8px}}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="screen">
+    <canvas id="g" aria-label="Игровое поле: комната подземелья"></canvas>
+    <div id="tags"></div>
+  </div>
+</div>
+
+<div class="hudtop">
+  <div class="goalbar px" id="goalBar" title="Открыть учебник"></div>
+  <div class="tools">
+    <button id="musicBtn" aria-label="Музыка">♪ Вкл</button>
+    <button id="fsBtn" aria-label="Во весь экран">⛶ Экран</button>
+    <button id="bookBtn" aria-controls="book" aria-expanded="false">Учебник<span class="kb"> · Tab</span><span class="dot">!</span></button>
+  </div>
+</div>
+<div class="hudbot"><span id="hint"></span><span id="inv"></span><span class="k"><kbd>Shift</kbd> бег · <kbd>E</kbd> взять · <kbd>F</kbd> положить · <kbd>R</kbd> запуск · <kbd>Tab</kbd> учебник · <kbd>M</kbd> музыка</span></div>
+<div id="toast" role="status"></div>
+<p class="rot">Поверни телефон горизонтально — так поле больше</p>
+<div id="modal"></div>
+
+<div class="pad">
+  <div class="stick" id="stick"><div class="knob"></div></div>
+  <button class="a" data-k="act">E<br>взять</button>
+  <button class="p" data-k="put">F<br>положить</button>
+  <button class="f" data-k="sim">Запуск</button>
+</div>
+
+<aside class="book" id="book" aria-label="Учебник физики">
+  <div class="bhead"><p class="run">Учебник физики · Глава 1 · <span id="prog"></span></p><button id="closeBook" aria-label="Закрыть учебник">✕</button></div>
+  <div class="btabs" role="tablist" aria-label="Разделы учебника">
+    <button role="tab" id="tTask" data-view="task" aria-selected="true">Задание</button>
+    <button role="tab" id="tPages" data-view="pages" aria-selected="false">Страницы<span class="newp" id="newp" hidden aria-label="новая страница">!</span></button>
+  </div>
+  <section id="vTask" role="tabpanel" aria-labelledby="tTask">
+    <p id="goal"></p>
+    <div id="ctl"></div>
+  </section>
+  <section id="vPages" role="tabpanel" aria-labelledby="tPages" hidden>
+  <div id="tabs" class="tabs"></div>
+  <div id="page" class="page"></div>
+  <details class="howto">
+    <summary>Как играть</summary>
+    <ul>
+      <li>В каждой комнате закрыта дверь. Найди предметы, расставь их и открой дверь.</li>
+      <li><b>WASD</b> — идти, <b>Shift</b> — бег, <b>E</b> — взять, вынуть или открыть, <b>F</b> — положить или поставить. Можно просто нажать на предмет: герой сам подойдёт к нему.</li>
+      <li>На телефоне: джойстик слева (до упора — бег), нажатие на предмет — взять или поставить.</li>
+      <li>В начале комнаты — короткая сценка и вопрос «Как думаешь?». Esc — пропустить сценку.</li>
+      <li>Опыт запускается кнопкой <b>R</b> сколько угодно раз.</li>
+      <li><b>Tab</b> — открыть или закрыть учебник, <b>Esc</b> — закрыть, <b>M</b> — музыка.</li>
+    </ul>
+  </details>
+  </section>
+</aside>
+
+<script src="js/core.js"></script>
+<script src="js/book.js"></script>
+<script src="js/rooms.js"></script>
+<script src="js/story.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
