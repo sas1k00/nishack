@@ -56,7 +56,7 @@ G.solve = () => {
   if (g && R.guess != null) html += `<div class="mine"><b>Твоя догадка в начале:</b> «${g.opts[R.guess]}» — ${R.guess === g.r ? 'верно!' : `на самом деле «${g.opts[g.r]}».`} ${g.why}</div>`;
   if (room.law) { G.S.pages[room.law] = html; G.S.tab = room.law; html += '<p><i>Страница записана в учебник.</i></p>'; }
   G.refresh();
-  const show = () => G.card(html, 'Дальше', () => { G.playing = true; G.toast(room.law ? 'Глава вернулась в учебник. Дверь открыта — иди к ней' : 'Дверь открыта — иди к ней'); }, true);
+  const show = () => G.card(html, 'Дальше', () => { G.playing = true; G.toast(room.law ? 'Глава вернулась в учебник. Дверь открыта — иди к ней' : 'Дверь открыта — иди к ней'); }, true, 5);
   if (room.formula) G.formulaFX(room.formula, () => setTimeout(show, 350)); else setTimeout(show, 1300);
 };
 

@@ -627,12 +627,23 @@ G.uiNext = () => {
   else if (u.go) u.go();
 };
 md.addEventListener('click', e => { if (G.ui && (G.ui.t === 'dlg' || G.ui.t === 'cut' || G.ui.t === 'cine') && !e.target.closest('button')) G.uiNext(); });
-G.card = (html, btn, go, paper) => {
-  G.ui = { t: 'card', go: () => { G.closeUI(); go && go(); } };
+// lock — сколько секунд окно нельзя закрыть (кнопка показывает обратный отсчёт)
+G.card = (html, btn, go, paper, lock) => {
+  const until = performance.now() + (lock || 0) * 1000;
+  const u = G.ui = { t: 'card', go: () => { if (performance.now() < until) return; G.closeUI(); go && go(); } };
   md.className = 'on card';
   md.innerHTML = `<div class="box${paper ? ' paper' : ''}">${html}<div class="opts"><button id="mbtn">${btn}</button></div></div>`;
-  $('mbtn').onclick = () => { G.au(); G.ui && G.ui.go(); };
-  $('mbtn').focus({ preventScroll: true });
+  const mb = $('mbtn');
+  mb.onclick = () => { G.au(); G.ui && G.ui.go(); };
+  if (lock) {
+    const tick = () => {
+      if (G.ui !== u) return;
+      const left = Math.ceil((until - performance.now()) / 1000);
+      if (left > 0) { mb.disabled = true; mb.textContent = `${btn} · ${left}`; setTimeout(tick, 200); }
+      else { mb.disabled = false; mb.textContent = btn; mb.focus({ preventScroll: true }); }
+    };
+    tick();
+  } else mb.focus({ preventScroll: true });
 };
 G.ask = (html, opts, done, paper) => {
   G.ui = { t: 'ask' }; md.className = 'on card';
