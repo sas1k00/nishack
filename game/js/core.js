@@ -35,7 +35,7 @@ const BODY = ["....kkkk....", "...krrrrk...", "..krrrrrrk..", ".krrRRRRrrk.", ".
 G.HERO = [G.spr([...BODY, "..kRk..kRk..", "..kkk..kkk.."]), G.spr([...BODY, "...kRkkRk...", "...kkkkkk..."])];
 
 /* ---------- пиксельный шрифт 3×5 ---------- */
-const FONT = { '0': '111101101101111', '1': '010110010010111', '2': '111001111100111', '3': '111001111001111', '4': '101101111001001', '5': '111100111001111', '6': '111100111101111', '7': '111001001001001', '8': '111101111101111', '9': '111101111001111', 'E': '111100111100111', 'F': '111100111100100', 'N': '101111111101101', 'S': '111100111001111', 'U': '101101101101111', 'R': '110101110101101', 'П': '111101101101101', 'У': '101101111001111', 'Л': '011101101101101', 'Ь': '100100111101111', 'Т': '111010010010010' };
+const FONT = { '0': '111101101101111', '1': '010110010010111', '2': '111001111100111', '3': '111001111001111', '4': '101101111001001', '5': '111100111001111', '6': '111100111101111', '7': '111001001001001', '8': '111101111101111', '9': '111101111001111', 'E': '111100111100111', 'F': '111100111100100', 'N': '101111111101101', 'S': '111100111001111', 'U': '101101101101111', 'R': '110101110101101', 'П': '111101101101101', 'У': '101101111001111', 'Л': '011101101101101', 'Ь': '100100111101111', 'Т': '111010010010010', 'A': '010101111101101' };
 G.txt = (s, x, y, col) => {
   cx.fillStyle = col;
   [...String(s)].forEach((ch, n) => { const f = FONT[ch]; if (!f) return; for (let k = 0; k < 15; k++) if (f[k] === '1') cx.fillRect(x + n * 4 + k % 3, y + (k / 3 | 0), 1, 1); });
@@ -59,7 +59,14 @@ G.sfx = {
   run: () => tone(330, .12, 'triangle', .05, 660),
   door: () => { noise(.6, .1, 200); tone(80, .5, 'triangle', .05, 50); },
   roll: () => noise(.08, .03, 900, 'bandpass'),
-  hum: () => tone(120, .2, 'sawtooth', .02, 140)
+  hum: () => tone(120, .2, 'sawtooth', .02, 140),
+  creak: () => { tone(95, .28, 'sawtooth', .025, 70); tone(160, .2, 'triangle', .02, 120, .05); },
+  snap: () => { noise(.15, .14, 4000, 'highpass'); tone(500, .12, 'square', .04, 120); },
+  crash: () => { noise(.8, .16, 260); tone(70, .6, 'triangle', .07, 35); },
+  chime: () => [784, 988, 1175, 1568].forEach((f, i) => tone(f, .5, 'sine', .04, 0, i * .09)),
+  whoosh: () => noise(.45, .08, 1400, 'bandpass'),
+  jump: () => tone(260, .25, 'square', .04, 620),
+  heal: () => [392, 523, 659].forEach((f, i) => tone(f, .7, 'sine', .03, 0, i * .15))
 };
 
 /* ---------- музыка: генерируется в коде, без файлов ---------- */
@@ -126,6 +133,151 @@ function drawBanner(dt) {
   cx.restore();
 }
 const zap0 = G.sfx.zap; G.sfx.zap = () => { zap0(); G.shake(4, .4); };
+
+
+/* ---------- мир рассыпается: фиолетовые трещины и парящие камни, пока закон не открыт ---------- */
+// room.stable = true — без трещин. После решения трещины гаснут, камни ложатся на пол, становится светлее.
+function makeRift() {
+  G.rift = null;
+  if (G.room.stable) return;
+  const ri = (G.S && G.S.room) || 0, h = (a, b) => G.hash(a + ri * 101, b + ri * 37);
+  const floorAt = (x, y) => { const tx = Math.floor(x / T), ty = Math.floor(y / T); return tx > 0 && ty > 0 && tx < MW - 1 && ty < MH - 1 && G.room.map[ty][tx] === '.' && !G.propSolid.has(tx + ',' + ty); };
+  const cracks = [], stones = [];
+  for (let k = 0, tries = 0; k < 7 && tries < 80; tries++) {
+    const x0 = T + h(tries, 1) * (VW - 2 * T), y0 = 2 * T + h(2, tries) * (VH - 3 * T);
+    if (!floorAt(x0, y0)) continue;
+    const pts = [[x0, y0]]; let x = x0, y = y0, a = h(tries, 3) * 6.28;
+    for (let s = 0; s < 8; s++) { a += (h(s, tries + 9) - .5) * 1.6; x += Math.cos(a) * (4 + h(tries, s + 4) * 7); y += Math.sin(a) * (3 + h(s + 2, tries) * 5); if (!floorAt(x, y)) break; pts.push([x, y]); }
+    if (pts.length < 3) continue;
+    const m = pts[pts.length >> 1]; cracks.push({ pts, mx: m[0], my: m[1], ph: h(k, 7) * 6 }); k++;
+  }
+  for (let k = 0, tries = 0; k < 5 && tries < 60; tries++) {
+    const x = T + h(tries, 11) * (VW - 2 * T), y = 2 * T + h(13, tries) * (VH - 3 * T);
+    if (!floorAt(x, y) || Math.abs(x - G.P.x) + Math.abs(y - G.P.y) < 40) continue;
+    stones.push({ x: Math.round(x), y: Math.round(y), s: 3 + (h(k, 5) * 3 | 0), ph: h(5, k) * 6 }); k++;
+  }
+  G.rift = { cracks, stones };
+}
+const riftHeal = () => G.R && G.R.solved ? Math.min(1, G.R.healT || 0) : 0;
+function drawCracks(dt) {
+  if (!G.rift) return;
+  if (G.R && G.R.solved && (G.R.healT || 0) < 1) {
+    const was = G.R.healT || 0; G.R.healT = Math.min(1, was + dt * .6);
+    if (!RM && Math.random() < .6) { const c = G.rift.cracks[(Math.random() * G.rift.cracks.length) | 0]; if (c) G.burst(c.mx, c.my, 1, ['#e0c8ff', '#b07cff', '#fff3a0'], 12, -40); }
+  }
+  const a = 1 - riftHeal(); if (a <= 0) return;
+  cx.save(); cx.lineCap = 'round';
+  for (const c of G.rift.cracks) {
+    const p = RM ? .8 : .65 + .35 * Math.sin(G.time * 2.2 + c.ph);
+    for (const [w, col, al] of [[3, '#5a2a9c', .45], [1, '#d9b8ff', .9]]) {
+      cx.globalAlpha = a * al * p; cx.strokeStyle = col; cx.lineWidth = w; cx.beginPath();
+      c.pts.forEach(([x, y], i) => i ? cx.lineTo(Math.round(x) + .5, Math.round(y) + .5) : cx.moveTo(Math.round(x) + .5, Math.round(y) + .5)); cx.stroke();
+    }
+  }
+  cx.restore();
+}
+function drawStones() {
+  if (!G.rift) return;
+  const hl = riftHeal();
+  for (const s of G.rift.stones) {
+    const z = Math.round((1 - hl) * (7 + (RM ? 0 : Math.sin(G.time * 1.6 + s.ph) * 3))), x = s.x, y = s.y - z, r = s.s;
+    G.drawShadow(x, s.y + 1, Math.max(3, r * 2 - (z >> 2)));
+    if (z > 1) { cx.fillStyle = `rgba(176,124,255,${(.25 * (1 - hl)).toFixed(3)})`; cx.fillRect(x - r, s.y - 1, r * 2, 1); }
+    box(x - r - 1, y - r * 2, r * 2 + 2, r * 2, '#140f1f'); box(x - r, y - r * 2 + 1, r * 2, r * 2 - 2, '#5d5470'); box(x - r, y - r * 2 + 1, r * 2 - 1, 1, '#857a9a');
+  }
+}
+
+/* ---------- сценки в начале комнаты: room.scene(R) → шаги ---------- */
+// Шаг: { d: секунды, act(R) — в начале, upd(R, k, dt) — каждый кадр (k от 0 до 1), focus: [x, y, r] — луч света,
+//        say: 'реплика учебника' — ждёт E }. Esc или «Пропустить» — сразу к игре.
+G.cine = null; G.focusT = null;
+const FC = { x: VW / 2, y: VH / 2, r: 300, a: 0 }; let LB = 0;
+G.playScene = (steps, done) => {
+  G.cine = { steps, i: -1, t: 0, done }; G.ui = { t: 'cine' }; document.body.classList.add('incine');
+  cineStep();
+};
+function cineStep() {
+  const c = G.cine; c.i++; c.t = 0;
+  if (c.i >= c.steps.length) return cineEnd();
+  const s = c.steps[c.i]; if (s.act) s.act(G.R);
+  if (s.focus !== undefined) G.focusT = s.focus;
+  if (s.say) {
+    md.className = 'on dlg cine';
+    md.innerHTML = '<div class="box cut"><button class="skip" id="skipScene">Пропустить &gt;&gt;</button><div class="who"></div><p class="say"></p><span class="next">E — дальше</span></div>';
+    md.querySelector('.who').textContent = s.who || 'Учебник'; md.querySelector('.say').textContent = s.say;
+    $('skipScene').onclick = e => { e.stopPropagation(); G.cineSkip(); }; G.sfx.blip();
+  } else { md.className = ''; md.innerHTML = ''; }
+}
+function cineEnd() {
+  const d = G.cine.done; G.cine = null; G.focusT = null; G.closeUI(); document.body.classList.remove('incine'); if (d) d();
+}
+G.cineUpdate = dt => {
+  const c = G.cine; if (!c) return;
+  const s = c.steps[c.i]; c.t += dt;
+  if (s.upd) s.upd(G.R, s.d ? Math.min(1, c.t / s.d) : 1, dt);
+  if (!s.say && c.t >= (s.d || 0)) cineStep();
+};
+G.cineNext = () => { const c = G.cine; if (!c) return; const s = c.steps[c.i]; if (s.say && c.t < .25) return; if (s.upd) s.upd(G.R, 1, 0); cineStep(); };
+G.cineSkip = () => { let n = 0; while (G.cine && n++ < 50) { const s = G.cine.steps[G.cine.i]; if (s && s.upd) s.upd(G.R, 1, 0); cineStep(); } };
+function cineDraw(dt) {
+  const t = G.focusT, k = Math.min(1, dt * 4);
+  if (t) { FC.x += (t[0] - FC.x) * k; FC.y += (t[1] - FC.y) * k; FC.r += (t[2] - FC.r) * k; FC.a += (1 - FC.a) * k; }
+  else FC.a += (0 - FC.a) * k;
+  if (FC.a > .02) {
+    const g = cx.createRadialGradient(FC.x, FC.y, FC.r * .55, FC.x, FC.y, FC.r * 1.4);
+    g.addColorStop(0, 'rgba(4,2,8,0)'); g.addColorStop(1, `rgba(4,2,8,${(.78 * FC.a).toFixed(3)})`);
+    cx.fillStyle = g; cx.fillRect(-G.OX, -G.OY, G.CW, G.CH);
+  }
+  LB += ((G.cine ? 1 : 0) - LB) * Math.min(1, dt * 6);
+  if (LB > .02) { const h = Math.round(18 * LB); cx.fillStyle = '#000'; cx.fillRect(-G.OX, -G.OY, G.CW, G.OY + h); cx.fillRect(-G.OX, VH - h, G.CW, G.OY + h); }
+}
+
+/* ---------- закон открыт: время замедляется, искры собираются в формулу, она становится страницей и улетает в учебник ---------- */
+G.fx = null;
+G.formulaFX = (text, done) => {
+  const pts = [], cols = ['#e0c8ff', '#b07cff', '#fff3a0', '#f1c40f'];
+  for (let k = 0; k < (RM ? 0 : 60); k++) { const a = Math.random() * 6.28, r = 70 + Math.random() * 120; pts.push({ x: VW / 2 + Math.cos(a) * r, y: VH / 2 - 14 + Math.sin(a) * r * .7, ox: (Math.random() - .5) * 90, oy: (Math.random() - .5) * 14, d: Math.random() * .35, c: cols[k % 4] }); }
+  G.fx = { text, t: 0, done, pts, fired: false }; G.sfx.chime();
+};
+function bookTarget() {
+  const b = $('bookBtn').getBoundingClientRect(), c = cv.getBoundingClientRect();
+  if (!b.width || !c.width) return [VW - 20, 0];
+  return [(b.left + b.width / 2 - c.left) / c.width * G.CW - G.OX, (b.top + b.height / 2 - c.top) / c.height * G.CH - G.OY];
+}
+function drawFX(dt) {
+  const f = G.fx; if (!f) return;
+  f.t += dt; const t = f.t, X0 = VW / 2, Y0 = VH / 2 - 14;
+  if (t < 1.1) for (const p of f.pts) {
+    const k = Math.min(1, Math.max(0, (t - p.d) / .7)), e = 1 - Math.pow(1 - k, 3);
+    cx.globalAlpha = k >= 1 ? Math.max(0, 1 - (t - p.d - .7) * 4) : 1;
+    box(Math.round(p.x + (X0 + p.ox - p.x) * e), Math.round(p.y + (Y0 + p.oy - p.y) * e), 2, 2, p.c);
+  }
+  cx.globalAlpha = 1;
+  cx.save(); cx.font = '14px "Press Start 2P", monospace'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+  const tw = cx.measureText(f.text).width + 28;
+  if (t > .55 && t < 2.1) {
+    const a = Math.min(1, (t - .55) / .3), sc = t < 1.8 ? .7 + .3 * Math.min(1, (t - .55) / .25) : 1 - (t - 1.8) / .3 * .85, al = t < 1.8 ? a : 1 - (t - 1.8) / .3;
+    cx.globalAlpha = Math.max(0, al); cx.translate(X0, Y0); cx.scale(sc, sc);
+    box(-tw / 2, -18, tw, 36, 'rgba(13,8,23,.85)'); box(-tw / 2, -18, tw, 2, '#b07cff'); box(-tw / 2, 16, tw, 2, '#b07cff');
+    cx.font = '7px "Press Start 2P", monospace'; cx.fillStyle = '#f1c40f'; cx.fillText('ЗАКОН ОТКРЫТ', 0, -27);
+    cx.font = '14px "Press Start 2P", monospace'; cx.shadowColor = '#b07cff'; cx.shadowBlur = 10 + Math.sin(t * 9) * 4; cx.fillStyle = '#f3e8ff'; cx.fillText(f.text, 0, 1);
+  }
+  cx.restore();
+  if (t > 1.8 && t < 2.75) {
+    const [bx, by] = bookTarget(), k = Math.max(0, Math.min(1, (t - 2.05) / .7)), e = k * k * (3 - 2 * k);
+    const grow = Math.min(1, (t - 1.8) / .25), x = X0 + (bx - X0) * e, y = Y0 + (by - Y0) * e - Math.sin(e * Math.PI) * 40, s = (1 - e * .6) * grow;
+    if (!f.whoosh && k > 0) { f.whoosh = true; G.sfx.whoosh(); }
+    cx.save(); cx.translate(Math.round(x), Math.round(y)); cx.rotate(e * 6.28 * .5); cx.scale(s, s);
+    box(-9, -12, 18, 24, '#140f1f'); box(-8, -11, 16, 22, '#f6ecc8'); for (let r = 0; r < 5; r++) box(-6, -8 + r * 4, r === 0 ? 10 : 12, 1, r === 0 ? '#b07cff' : '#8a7a5c');
+    cx.restore();
+    if (!RM && Math.random() < .8) G.parts.push({ x, y, vx: 0, vy: 0, life: 0, max: .4, c: '#e0c8ff', g: 0, s: 1 });
+  }
+  if (t >= 2.75 && !f.fired) {
+    f.fired = true; G.fx = null; G.sfx.page();
+    const b = $('bookBtn'); b.classList.remove('got'); void b.offsetWidth; b.classList.add('got'); setTimeout(() => b.classList.remove('got'), 1600);
+    if (f.done) f.done();
+  }
+}
 
 /* ---------- карта ---------- */
 G.tile = (tx, ty) => (tx < 0 || ty < 0 || tx >= MW || ty >= MH) ? '#' : G.room.map[ty][tx];
@@ -246,6 +398,7 @@ G.bake = () => {
   for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) bakeTile(G.room.map[ty][tx], tx, ty);
   bakeProps();
   X.setTransform(1, 0, 0, 1, 0, 0); X = cx; G.mapCanvas = c;
+  makeRift();
   G.torches = []; G.pits = []; G.doors = [];
   for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) {
     const ch = G.room.map[ty][tx];
@@ -301,6 +454,7 @@ G.drawItem = (kind, x, y) => {
   if (kind === 'sand') { box(x - 6, y - 10, 12, 10, '#3a2a14'); box(x - 5, y - 9, 10, 8, '#c9a45c'); box(x - 2, y - 12, 4, 3, '#8a6a32'); box(x - 3, y - 6, 1, 1, '#a8853f'); box(x + 2, y - 4, 1, 1, '#a8853f'); }
   if (kind === 'magnet') { box(x - 6, y - 12, 12, 11, '#140f1f'); box(x - 5, y - 11, 10, 3, '#c0392b'); box(x - 5, y - 11, 3, 8, '#c0392b'); box(x + 2, y - 11, 3, 8, '#2e5fbf'); box(x + 2, y - 11, 3, 3, '#2e5fbf'); box(x - 5, y - 4, 3, 2, '#d0d4dc'); box(x + 2, y - 4, 3, 2, '#d0d4dc'); box(x - 2, y - 8, 4, 6, 'rgba(0,0,0,0)'); }
   if (kind === 'fuel') { box(x - 5, y - 13, 10, 13, '#140f1f'); box(x - 4, y - 12, 8, 11, '#2fae5a'); box(x - 4, y - 12, 2, 11, '#5fe08a'); box(x - 2, y - 15, 4, 3, '#140f1f'); box(x - 1, y - 14, 2, 2, '#d0d4dc'); box(x - 2, y - 8, 4, 3, '#0f3d1f'); }
+  if (kind === 'crystal') { cx.fillStyle = '#140f1f'; cx.beginPath(); cx.moveTo(x, y - 16); cx.lineTo(x + 6, y - 8); cx.lineTo(x, y); cx.lineTo(x - 6, y - 8); cx.closePath(); cx.fill(); cx.fillStyle = '#9d6bff'; cx.beginPath(); cx.moveTo(x, y - 14); cx.lineTo(x + 4, y - 8); cx.lineTo(x, y - 2); cx.lineTo(x - 4, y - 8); cx.closePath(); cx.fill(); box(x - 1, y - 12, 2, 5, '#e6d2ff'); }
   if (kind === 'battery') { box(x - 4, y - 13, 8, 12, '#140f1f'); box(x - 3, y - 12, 6, 4, '#f1c40f'); box(x - 3, y - 8, 6, 6, '#2b2b33'); box(x - 1, y - 14, 2, 1, '#d0d4dc'); }
 };
 G.drawBall = (x, y, z) => {
@@ -332,11 +486,11 @@ G.drawMagnetOn = (tx, ty, pole, facing) => {
 };
 
 /* ---------- игрок ---------- */
-G.P = { x: 0, y: 0, face: 1, walk: 0, step: 0, moving: false, running: false, puff: 0 };
+G.P = { x: 0, y: 0, z: 0, sc: 1, face: 1, walk: 0, step: 0, moving: false, running: false, puff: 0 };
 G.dust = [];
 G.updatePlayer = dt => {
   const P = G.P; P.moving = false; if (P.hop > 0) P.hop = Math.max(0, P.hop - dt);
-  if (G.ui || !G.playing || G.fadeA > 0) return;
+  if (G.ui || !G.playing || G.fadeA > 0 || (G.R && G.R.sim && G.room.lockMove)) return;
   let vx = G.keys.r - G.keys.l, vy = G.keys.d - G.keys.u;
   if (!vx && !vy) return;
   P.running = !!G.keys.run;
@@ -354,9 +508,10 @@ G.drawDust = dt => {
 };
 G.drawPlayer = () => {
   const P = G.P, x = Math.round(P.x), fr = P.moving ? Math.floor(P.walk * 8) % 2 : 0;
-  const hop = P.hop > 0 ? Math.round(Math.sin(P.hop / .18 * Math.PI) * 3) : 0, y = Math.round(P.y) - hop;
-  G.drawShadow(x, Math.round(P.y) + 1, hop ? 8 : 10);
-  cx.save(); if (P.face < 0) { cx.translate(x * 2, 0); cx.scale(-1, 1); }
+  const hop = P.hop > 0 ? Math.round(Math.sin(P.hop / .18 * Math.PI) * 3) : 0, z = Math.round(P.z || 0), y = Math.round(P.y) - hop - z, sc = P.sc == null ? 1 : P.sc;
+  if (sc >= 1) G.drawShadow(x, Math.round(P.y) + 1, hop || z > 2 ? Math.max(4, 8 - z / 6) : 10);
+  cx.save(); if (sc < 1) { cx.globalAlpha = Math.max(0, sc); cx.translate(x, y); cx.scale(sc, sc); cx.translate(-x, -y); }
+  if (P.face < 0) { cx.translate(x * 2, 0); cx.scale(-1, 1); }
   cx.drawImage(G.HERO[fr], x - 6, y - 13); cx.restore();
   if (G.room.carryDraw) G.room.carryDraw(G.R, x, y - 13);
 };
@@ -402,7 +557,7 @@ G.act = key => {
 
 /* ---------- свет ---------- */
 function lighting() {
-  cx.save(); cx.fillStyle = 'rgba(6,2,14,.40)'; cx.fillRect(-G.OX, -G.OY, G.CW, G.CH);
+  const hl = G.rift ? riftHeal() : 1; cx.save(); cx.fillStyle = `rgba(6,2,14,${(G.rift ? .48 - .16 * hl : .40).toFixed(3)})`; cx.fillRect(-G.OX, -G.OY, G.CW, G.CH);
   cx.globalCompositeOperation = 'lighter';
   const L = [];
   for (const [tx, ty] of G.torches) L.push([G.C(tx), ty === 0 ? 20 : ty * T - 4, 58 + (RM ? 0 : Math.sin(G.time * 9 + tx) * 3), 'rgba(255,150,60,.22)']);
@@ -410,12 +565,13 @@ function lighting() {
   if (G.R && G.R.solved && G.doors.length) L.push([G.doors[0][0] * T + G.doors.length * T / 2, 12, 46, 'rgba(176,124,255,.35)']);
   if (G.room.lights) L.push(...G.room.lights(G.R));
   if (G.propLights) L.push(...G.propLights);
+  if (G.rift && hl < 1) for (const c of G.rift.cracks) L.push([c.mx, c.my, 26, `rgba(150,90,255,${(.16 * (1 - hl)).toFixed(3)})`]);
   L.push([G.P.x, G.P.y - 6, 40, 'rgba(255,220,180,.10)']);
   for (const [x, y, r, c] of L) { const g = cx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, c); g.addColorStop(1, 'rgba(0,0,0,0)'); cx.fillStyle = g; cx.fillRect(x - r, y - r, r * 2, r * 2); }
   cx.restore();
 }
 function prompt() {
-  if (G.ui || !G.playing) return;
+  if (G.ui || !G.playing || G.fx) return;
   const e = G.target('E'), f = G.target('F'), b = RM ? 0 : Math.round(Math.sin(G.time * 6));
   const badge = (t, k, dx, bg) => { if (!t || t.noPrompt) return; const x = Math.round(t.x) - 5 + dx, y = Math.round(t.y) - 18 + b; box(x - 1, y - 1, 11, 11, '#140f1f'); box(x, y, 9, 9, bg); G.txt(k, x + 3, y + 2, '#140f1f'); };
   const both = e && f && !e.noPrompt && !f.noPrompt && Math.hypot(e.x - f.x, e.y - f.y) < 14;
@@ -435,16 +591,20 @@ G.render = () => {
   cx.translate(G.OX + sx, G.OY + sy);
   dynamicTiles();
   if (G.room.drawUnder) G.room.drawUnder(G.R);
+  drawCracks(dt);
   G.drawDust(G.dt || 0);
   const objs = G.room.objects ? G.room.objects(G.R) : [];
   objs.push([G.P.y, G.drawPlayer]);
   if (scrollOpen()) objs.push([G.room.scroll[1] * T + 13, G.drawScroll]);
   objs.sort((a, b) => a[0] - b[0]).forEach(o => o[1]());
   if (G.room.drawOver) G.room.drawOver(G.R);
+  drawStones();
   lighting();
   drawParts(dt);
+  cineDraw(G.rdt || dt);
   prompt();
   drawBanner(dt);
+  drawFX(G.rdt || dt);
   if (G.fadeA > 0) { cx.fillStyle = `rgba(5,2,10,${G.fadeA})`; cx.fillRect(-G.OX, -G.OY, G.CW, G.CH); }
   cx.setTransform(1, 0, 0, 1, 0, 0);
 };
@@ -463,9 +623,10 @@ G.uiNext = () => {
   const u = G.ui; if (!u) return;
   if (u.t === 'dlg') { u.i++; if (u.i >= u.lines.length) { G.closeUI(); u.done && u.done(); } else showLine(); }
   else if (u.t === 'cut') G.story.next();
+  else if (u.t === 'cine') G.cineNext();
   else if (u.go) u.go();
 };
-md.addEventListener('click', e => { if (G.ui && (G.ui.t === 'dlg' || G.ui.t === 'cut') && !e.target.closest('button')) G.uiNext(); });
+md.addEventListener('click', e => { if (G.ui && (G.ui.t === 'dlg' || G.ui.t === 'cut' || G.ui.t === 'cine') && !e.target.closest('button')) G.uiNext(); });
 G.card = (html, btn, go, paper) => {
   G.ui = { t: 'card', go: () => { G.closeUI(); go && go(); } };
   md.className = 'on card';
@@ -497,7 +658,7 @@ G.hud = () => {
   const on = G.playing && !G.ui, e = on ? G.target('E') : null, f = on ? G.target('F') : null;
   const h = [e && e.label && `E — ${e.label}`, f && f.label && `F — ${f.label}`].filter(Boolean).join(' · ');
   if (h !== lastHint) { $('hint').textContent = h; lastHint = h; }
-  const inv = G.room && G.room.invText ? G.room.invText(G.R) : '';
+  const inv = G.room && G.room.invText && G.S.phase === 'play' ? G.room.invText(G.R) : '';
   if (inv !== lastInv) { $('inv').textContent = inv; lastInv = inv; }
   // надписи поверх поля: room.tags(R) → [{ x, y, text, below }]
   const tags = G.room && G.R && G.room.tags && G.S.phase === 'play' && !G.fading ? G.room.tags(G.R) : [];
@@ -521,7 +682,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyM' && !e.repeat) { G.au(); G.setMusicBtn(G.music.toggle()); }
   if (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); G.au(); if (!e.repeat) G.act('E'); }
   if (e.code === 'KeyF') { e.preventDefault(); G.au(); if (!e.repeat) G.act('F'); }
-  if (e.code === 'Escape') { if (G.ui && G.ui.t === 'panel') G.ui.go(); else if (G.book && G.book.isOpen()) G.book.toggle(false); }
+  if (e.code === 'Escape') { if (G.ui && G.ui.t === 'cine') G.cineSkip(); else if (G.ui && G.ui.t === 'panel') G.ui.go(); else if (G.book && G.book.isOpen()) G.book.toggle(false); }
   if (e.code === 'Tab' && !(e.target.closest && e.target.closest('#modal'))) { e.preventDefault(); if (!e.repeat && G.book) G.book.toggle(); }
   if (e.code === 'KeyR' && !e.repeat && !G.ui && !e.ctrlKey && !e.metaKey) { G.au(); G.runSim && G.runSim(); }
 });

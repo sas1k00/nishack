@@ -81,12 +81,12 @@ function dungeon(t, big) {
 
 const SC = [
   { who: '', text: 'Вечер перед контрольной по физике. Ты — обычный семиклассник, и уже третий час смотришь в учебник.', draw: t => bedroom(t, false) },
-  { who: 'Ты', text: '«Рычаги, трение, магниты… Зачем мне это вообще? Где это пригодится в жизни?»', draw: t => { bedroom(t, false); thought(t); } },
+  { who: 'Ты', text: '«Трение, гравитация, рычаги… Зачем мне это вообще? Где это пригодится в жизни?»', draw: t => { bedroom(t, false); thought(t); } },
   { who: '', text: 'Ты захлопываешь книгу. И вдруг обложка начинает светиться, а страницы шелестят сами собой…', draw: t => bedroom(t, true, true) },
   { who: '', text: 'Учебник распахивается и затягивает тебя внутрь! Мимо пролетают формулы, стрелки и чертежи.', draw: vortex, music: 'space' },
-  { who: '', text: 'Ты приходишь в себя на холодном каменном полу. Вокруг подземелье, сложенное из страниц учебника.', draw: t => dungeon(t, false), music: 'dungeon' },
-  { who: 'Дух учебника', text: 'Наконец-то гость! Я Дух учебника. Здесь законы физики не зубрят — их открывают своими руками.', draw: t => dungeon(t, true) },
-  { who: 'Дух учебника', text: 'Открой все законы, и учебник отпустит тебя домой. А кто сдаст экзамен… тот увидит звёзды. Но сначала пара вопросов: что ты знаешь уже сейчас?', draw: t => dungeon(t, true) }
+  { who: '', text: 'Ты приходишь в себя на холодном каменном полу. Вокруг подземелье из страниц учебника. По стенам ползут фиолетовые трещины, камни висят в воздухе.', draw: t => dungeon(t, false), music: 'dungeon' },
+  { who: 'Учебник', text: 'Ну здравствуй. Я твой учебник. Да, тот самый, который ты захлопнул. Ты так громко спросил «зачем мне это», что все формулы обиделись и сбежали.', draw: t => dungeon(t, true) },
+  { who: 'Учебник', text: 'Без законов мой мир рассыпается. Ты же собирался выучить физику? Вот и учи: верни законы на место — и я отпущу тебя домой. Но сначала пара вопросов: что ты знаешь уже сейчас?', draw: t => dungeon(t, true) }
 ];
 
 const md = G.$('modal');
@@ -96,7 +96,7 @@ G.story = {
     S = { i: 0, t: 0, n: 0, shown: -1, done };
     G.S.phase = 'cut'; G.playing = false; G.ui = { t: 'cut' }; G.music.play('calm'); document.body.classList.add('incut');
     md.className = 'on dlg';
-    md.innerHTML = '<div class="box cut"><button class="skip" id="skipCut">Пропустить ▸▸</button><div class="who"></div><p class="say"></p><span class="next">E — дальше</span></div>';
+    md.innerHTML = '<div class="box cut"><button class="skip" id="skipCut">Пропустить &gt;&gt;</button><div class="who"></div><p class="say"></p><span class="next">E — дальше</span></div>';
     G.$('skipCut').onclick = e => { e.stopPropagation(); G.au(); G.story.end(); };
     show();
   },

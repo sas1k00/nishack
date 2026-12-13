@@ -1,4 +1,4 @@
-/* Порядок игры: титул → вопросы до → 5 комнат → вопросы после → итог. И главный цикл. */
+/* Порядок игры: титул → катсцена → вопросы до → комнаты (сценка, догадка, опыт) → вопросы после → итог. И главный цикл. */
 {
 const T = G.T;
 const fresh = () => ({ phase: 'title', room: 0, pages: {}, tab: null, pre: null, post: null, scrolls: {}, stars: {} });
@@ -9,8 +9,10 @@ G.loadRoom = i => {
   G.room = G.ROOMS[i];
   G.R = Object.assign({ fails: 0, solved: false, pred: null, sim: false, cool: 0, inv: {} }, G.room.init());
   const [sx, sy] = G.room.start; G.P.x = sx * T + 8; G.P.y = sy * T + 12; G.P.face = 1;
+  G.P.z = 0; G.P.sc = 1; G.slow = 0; G.fx = null;
   G.bake(); G.playing = false; G.book.toggle(false); G.refresh(); G.music.play(G.room.music || 'dungeon'); G.parts = []; G.banner = null;
-  G.dialog(G.room.intro, () => askGuess(() => { G.playing = true; const tb = matchMedia('(pointer:coarse)').matches ? 'Кнопка «Учебник»' : 'Учебник (Tab)', run = matchMedia('(pointer:coarse)').matches ? 'кнопка «Запуск»' : 'R'; const tip = G.room.openBook ? 'Настрой законы в учебнике' : G.room.run ? 'Запуск опыта — ' + run : i === 0 ? tb + ': задание и страницы' : ''; if (tip) G.toast(tip, 4); if (G.room.openBook) G.book.toggle(true); G.refresh(); }));
+  const intro = G.room.scene ? cb => G.playScene(G.room.scene(G.R), cb) : cb => G.dialog(G.room.intro, cb);
+  intro(() => askGuess(() => { G.playing = true; const tb = matchMedia('(pointer:coarse)').matches ? 'Кнопка «Учебник»' : 'Учебник (Tab)', run = matchMedia('(pointer:coarse)').matches ? 'кнопка «Запуск»' : 'R'; const tip = G.room.openBook ? 'Настрой законы в учебнике' : G.room.run ? 'Запуск опыта — ' + run : i === 0 ? tb + ': задание и страницы' : ''; if (tip) G.toast(tip, 4); if (G.room.openBook) G.book.toggle(true); G.refresh(); }));
 };
 
 // Догадка в начале комнаты: room.guess = { q, opts, r, why }. Ничего не блокирует, ответ раскрывается на странице учебника.
@@ -26,12 +28,14 @@ G.runSim = () => {
   if (typeof r === 'string') { G.toast(r); return; }
   R.sim = true; G.sfx.run(); G.refresh();
 };
+const QUIPS = ['Ты же собирался выучить физику. Вот и учи.', 'Неудача — тоже опыт. Так говорят все физики. И все неудачники.', 'Интересно. Неправильно, но интересно.', 'Я подожду. Я книга, у меня много времени.'];
 function finishRun(res) {
   const R = G.R, room = G.room;
   const pm = '';
+  if (res.noCount) { G.sfx.fail(); G.shake(2, .25); G.toast(res.msg, 7); R.cool = 1.3; G.refresh(); return; }
   if (res.next) { G.toast(res.msg + pm, 6); G.sfx.win(); R.cool = 1.3; G.refresh(); return; }
   if (res.ok) { G.toast('Получилось!' + pm); G.solve(); }
-  else { R.fails++; R.allFails = (R.allFails || 0) + 1; G.sfx.fail(); G.shake(2, .25); const h = room.hint ? room.hint(R) : ''; G.toast(res.msg + pm + (h ? ' ' + h : ''), 7); R.cool = 1.3; }
+  else { R.fails++; R.allFails = (R.allFails || 0) + 1; G.sfx.fail(); G.shake(2, .25); const h = (room.hint ? room.hint(R) : '') || (R.fails === 1 ? 'Учебник: ' + QUIPS[(Math.random() * QUIPS.length) | 0] : ''); G.toast(res.msg + pm + (h ? ' ' + h : ''), 7); R.cool = 1.3; }
   G.refresh();
 }
 
@@ -42,7 +46,8 @@ G.solve = () => {
   // звёзды: 3 — без ошибок, 2 — до двух ошибок, 1 — больше
   const miss = room.law === 'lever' ? (R.hint || 0) : (R.allFails || 0), stars = miss === 0 ? 3 : miss <= 2 ? 2 : 1;
   G.S.stars[G.S.room] = Math.max(G.S.stars[G.S.room] || 0, stars);
-  G.shake(2, .3); G.showBanner(room.law ? 'ЗАКОН ОТКРЫТ!' : 'ЭКЗАМЕН СДАН!');
+  G.shake(2, .3); G.slow = .9; if (!room.formula) G.showBanner('ЭКЗАМЕН СДАН!');
+  setTimeout(() => G.sfx.heal(), 700);
   const conf = ['#f1c40f', '#b07cff', '#5fe08a', '#4fa3ff', '#ff6b5b', '#ffffff'];
   G.burst(G.P.x, G.P.y - 10, 40, conf, 90, 140, 60);
   if (G.doors.length) G.burst(G.doors[0][0] * T + G.doors.length * 8, T + 8, 30, conf, 70, 100, 30);
@@ -51,7 +56,8 @@ G.solve = () => {
   if (g && R.guess != null) html += `<div class="mine"><b>Твоя догадка в начале:</b> «${g.opts[R.guess]}» — ${R.guess === g.r ? 'верно!' : `на самом деле «${g.opts[g.r]}».`} ${g.why}</div>`;
   if (room.law) { G.S.pages[room.law] = html; G.S.tab = room.law; html += '<p><i>Страница записана в учебник.</i></p>'; }
   G.refresh();
-  setTimeout(() => G.card(html, 'Дальше', () => { G.playing = true; G.toast('Дверь открыта — иди к ней'); }, true), 1300);
+  const show = () => G.card(html, 'Дальше', () => { G.playing = true; G.toast(room.law ? 'Глава вернулась в учебник. Дверь открыта — иди к ней' : 'Дверь открыта — иди к ней'); }, true);
+  if (room.formula) G.formulaFX(room.formula, () => setTimeout(show, 350)); else setTimeout(show, 1300);
 };
 
 let fade = null;
@@ -65,7 +71,7 @@ function title() {
   G.S.phase = 'title'; G.room = G.ROOMS[0]; G.R = Object.assign({ fails: 0, solved: false, inv: {} }, G.room.init());
   G.P.x = G.room.start[0] * T + 8; G.P.y = G.room.start[1] * T + 12; G.bake(); G.playing = false; G.refresh();
   G.music.play('calm');
-  G.card('<h3>Параграф. Подземелье законов</h3><p>Игра, в которой физику не зубрят, а открывают. В каждой комнате — закрытая дверь и закон, который её открывает.</p><p class="note">Музыка: клавиша M или кнопка ♪. Совет: кнопка «⛶ Экран» — на весь экран.</p>', 'Начать', () => G.story.play(() =>
+  G.card('<h3>Параграф. Подземелье законов</h3><p>Игра, в которой физику не зубрят, а открывают. Формулы исчезли из учебника, и его мир рассыпается. Верни законы на место — и выберешься домой.</p><p class="note">Музыка: клавиша M или кнопка ♪. Совет: кнопка «⛶ Экран» — на весь экран.</p>', 'Начать', () => G.story.play(() =>
     G.card(`<h3>Сначала ${G.TESTS.pre.length} вопросов</h3>`+'<p>Это не на оценку. В конце будут похожие вопросы — так видно, чему научила игра.</p>', 'Поехали', () =>
       G.runTest('pre', r => { G.S.pre = r; G.loadRoom(0); }), true)), false);
 }
@@ -85,17 +91,21 @@ function results() {
 /* ---------- главный цикл ---------- */
 let lt = performance.now();
 function frame(t) {
-  const dt = Math.min(.05, Math.max(0, (t - lt) / 1000)); lt = t; G.time += dt; G.dt = dt;
+  const raw = Math.min(.05, Math.max(0, (t - lt) / 1000)); lt = t;
+  const dt = G.slow > 0 ? raw * .3 : raw; if (G.slow > 0) G.slow -= raw;
+  G.time += dt; G.dt = dt; G.rdt = raw;
   const R = G.R, room = G.room;
   G.updatePlayer(dt);
   if (G.S.phase === 'cut') G.story.frame(dt);
   else if (room && R) {
+    if (G.cine) G.cineUpdate(dt);
     if (room.update && G.S.phase === 'play') room.update(R, dt);
     if (R.sim && room.simUpdate) { const res = room.simUpdate(R, dt); if (res) { R.sim = false; finishRun(res); } }
     if (R.cool > 0) { R.cool -= dt; if (R.cool <= 0) { R.cool = 0; room.reset && room.reset(R); G.refresh(); } }
     if (R.solved && G.playing && !G.fading && G.S.phase === 'play' && G.P.y < T + 8 && G.tile(Math.floor(G.P.x / T), 0) === 'D') G.next();
     G.render();
     if (room.panelDraw) room.panelDraw(R);
+    if (G.book.isOpen()) G.book.anim();
   }
   if (fade) {
     fade.t += dt;
