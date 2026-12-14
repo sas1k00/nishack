@@ -1445,7 +1445,7 @@ function keepHeroVisible() {
   gb.classList.toggle('ghost', under && now - goalAt > 4000);
 }
 let goalText = '', goalAt = 0;
-// Строка клавиш внизу: только то, что нужно прямо сейчас. Остальное — в меню «Управление».
+// Строка клавиш внизу: только то, что нужно прямо сейчас (R — на кнопке «Запуск»). Остальное — в меню «Управление».
 const rWord = () => G.room.rLabel || (G.R.sim || G.R.cool > 0 ? 'заново' : 'запуск');
 const canRun = () => G.room && G.room.run && G.R && !G.R.solved && G.S.phase === 'play';
 function keyBar() {
@@ -1453,7 +1453,6 @@ function keyBar() {
   const L = [];
   if (!G.walked) L.push('<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> идти');
   if (G.room.side) L.push('<kbd>Space</kbd> прыжок');
-  if (canRun()) L.push(`<kbd>R</kbd> ${rWord()}`);
   return L.join(' · ');
 }
 // Карточка «четыре клавиши»: в режиме жюри при входе в комнату и один раз в начале игры
