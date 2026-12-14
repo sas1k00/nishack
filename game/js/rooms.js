@@ -389,18 +389,10 @@ const R2 = {
   },
   hint: R => R.fails >= 3 ? SP + ': ладно, по секрету — ровно 3 мешка перед плитой.' : R.fails >= 2 ? SP + ': в этом зале песок тормозит в 6 раз сильнее льда. Это я не придумал, это трение.' : '',
   reset(R) { R.ball = { x: 3, z: 1 }; },
-  drawUnder(R) {
-    for (let tx = 3; tx <= 19; tx++) if (R.sand[tx]) {
-      if (G.warmRoom()) { G.drawAcademySand(tx, 7); continue; }
-      const x = tx * T, y = 7 * T;
-      box(x, y, T, T, '#b8924d');
-      for (let k = 0; k < 6; k++) box(x + ((G.hash(tx, k) * 14) | 0), y + ((G.hash(k, tx) * 14) | 0), 1, 1, '#8a6a32');
-    }
-    const on = R.solved || (R.ball.phase === 'rest' && R.ball.x >= 15 && R.ball.x < 17);
-    cx.save(); cx.globalAlpha = .9; G.drawPlate(15, 7, on, 2); cx.restore();
-  },
+  bakeArt: G.frozen.bake,
+  drawLighting: G.frozen.light,
+  drawUnder: G.frozen.track,
   objects: R => [...itemObjects(R), [7 * T + 14, () => G.drawBall(R.ball.x * T, 7 * T + 8, R.ball.z)]],
-  lights: R => R.solved ? [[16 * T, 7.5 * T, 40, G.warmRoom() ? 'rgba(231,179,108,.22)' : 'rgba(176,124,255,.4)']] : [],
   page(R) {
     const n = R.sand.reduce((a, b) => a + b, 0), before = R.sand.slice(0, 15).reduce((a, b) => a + b, 0);
     return `<h3>Закон 1. Трение</h3><p>Сила трения тормозит тело. Она зависит от поверхности: у каждой свой <b>коэффициент трения μ</b>.</p><div class="fml">F = μ · N</div><p>В игре лёд: μ = 0,05, песок: μ = 0,3 — тормозит в 6 раз сильнее. Если тело скользит по ровному полу и μ не меняется, его тормозной путь <b class="m">s = v² / (2μg)</b>.</p><div class="mine"><b>Что сделал ты:</b> насыпал песок на ${n} ${n === 1 ? 'клетку' : n < 5 ? 'клетки' : 'клеток'}, из них ${before} до плиты. Шар остановился ровно на плите.</div>`;

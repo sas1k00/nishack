@@ -814,14 +814,6 @@ G.bake = () => {
   else {
     for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) bakeTile(G.room.map[ty][tx], tx, ty);
   }
-  if (warm && G.room.law === 'friction') {
-    // Worn patches in open lanes, baked once with the masonry.
-    for (const [x, y] of [[54, 73], [139, 54], [244, 88], [315, 51], [60, 169], [263, 178], [325, 147]]) {
-      box(x, y, 7, 1, '#4a4036'); box(x + 5, y + 1, 3, 1, '#4a4036');
-      box(x + 7, y + 2, 1, 3, '#4a4036'); box(x + 2, y + 1, 3, 1, '#6b5d4c');
-      box(x - 3, y + 4, 2, 1, '#6c5d4e'); box(x - 4, y + 5, 4, 1, '#4b4138');
-    }
-  }
   bakeProps();
   X.setTransform(1, 0, 0, 1, 0, 0); X = cx; G.mapCanvas = c;
   makeRift();
@@ -1217,6 +1209,7 @@ G.act = key => {
 
 /* ---------- свет ---------- */
 function lighting() {
+  if (warmRoom() && G.room.drawLighting) return G.room.drawLighting();
   const hl = G.rift ? riftHeal() : 1, warm = warmRoom();
   cx.save();
   const shade = warm ? `rgba(40,37,32,${(G.room.side ? .24 : .17) - .05 * hl})` : `rgba(6,2,14,${(G.rift ? .48 - .16 * hl : .40).toFixed(3)})`;
