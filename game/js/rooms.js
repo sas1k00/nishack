@@ -740,10 +740,10 @@ const R3 = {
   liveQuick: true,
   tags: R => {
     if (R.solved || G.cine) return [];
-    const [K, A, B] = R.objs, L = [], at = (x, y, text, below) => L.push({ x: x * T, y: y * T + (below ? 12 : -12), text, below });
-    if (R.stage === 1) { at(K.x + .6, K.y + .3, R.on ? 'ключ: подойди ближе' : 'ключ: E — включи перчатку', true); at(6.5, 8, 'решётка: нужен ключ', true); }
-    if (R.stage === 2) { at(A.x, A.y, 'железо: тянется к N и к S'); at(MP1.x, MP1.y, 'плита', true); at(12.5, 4.5, 'откроется: ящик на плите', true); }
-    if (R.stage === 3) { at(B.x, B.y, 'блок-магнит'); at(MP2.x - .6, MP2.y, 'плита', true); }
+    const [K, A, B] = R.objs, L = [], at = (x, y, text, below, focus) => L.push({ x: x * T, y: y * T + (below ? 12 : -12), text, below, focus });
+    if (R.stage === 1) { at(K.x + .6, K.y + .3, R.on ? 'ключ: подойди ближе' : 'ключ: E — включи перчатку', true, true); at(6.5, 8, 'решётка: нужен ключ', true); }
+    if (R.stage === 2) { at(A.x, A.y, 'железо: тянется к N и к S', false, true); at(MP1.x, MP1.y, 'плита', true); at(12.5, 4.5, 'откроется: ящик на плите', true); }
+    if (R.stage === 3) { at(B.x, B.y, 'блок-магнит', false, true); at(MP2.x - .6, MP2.y, 'плита', true); }
     return L;
   },
   invText: R => `Перчатка: ${R.on ? 'вкл' : 'выкл'} · полюс ${R.pole}${R.key ? ' · ключ у тебя' : ''}`,

@@ -1424,18 +1424,27 @@ let lastHint = '', lastInv = '', lastTags = '';
 let lastStage, lastRoom;
 const keysEl = document.getElementById('keys'), KEYS0 = keysEl ? keysEl.innerHTML : '';
 const padA = document.querySelector('.pad .a'), padP = document.querySelector('.pad .p'), padF = document.querySelector('.pad .f');
-// подсказка и полоска настройки не закрывают героя: подсказка уезжает наверх, полоска становится прозрачной
+// подсказка, полоска настройки и задание не закрывают героя: подсказка уезжает наверх, остальное становится прозрачным
 let toastDown = null;
 function keepHeroVisible() {
-  const t = $('toast'), q = $('quick');
-  if (!G.P || G.S.phase !== 'play' || !cv) { t.classList.remove('up'); q.classList.remove('ghost'); return; }
+  const t = $('toast'), q = $('quick'), gb = $('goalBar');
+  if (!G.P || G.S.phase !== 'play' || !cv) { t.classList.remove('up'); q.classList.remove('ghost'); gb.classList.remove('ghost'); return; }
   const c = cv.getBoundingClientRect(), kx = c.width / G.CW, ky = c.height / G.CH;
   const hx = c.left + (G.P.x + G.OX) * kx, top = c.top + (G.P.y - 26 + G.OY) * ky, bot = c.top + (G.P.y + 3 + G.OY) * ky, hw = 9 * kx;
   const hits = r => r && r.width > 0 && hx + hw > r.left && hx - hw < r.right && bot > r.top - 6 && top < r.bottom + 6;
   if (!t.classList.contains('up') && t.classList.contains('on')) toastDown = t.getBoundingClientRect();
   t.classList.toggle('up', hits(toastDown));
   q.classList.toggle('ghost', !q.hidden && hits(q.getBoundingClientRect()));
+  // Задание прозрачнеет, когда под ним герой (с запасом вверх: там ящик или гиря, которые он ведёт)
+  // или предмет, который сейчас нужно вести (подпись с focus: true). Новое задание первые 4 с видно полностью.
+  const g = gb.getBoundingClientRect(), up = 24 * ky, now = performance.now();
+  if (gb.textContent !== goalText) { goalText = gb.textContent; goalAt = now; }
+  const over = r => r.width > 0 && r.right > g.left && r.left < g.right && r.bottom > g.top && r.top < g.bottom;
+  const under = g.width > 0 && (hx + hw > g.left && hx - hw < g.right && bot > g.top && top - up < g.bottom
+    || [...$('tags').querySelectorAll('.focus')].some(el => over(el.getBoundingClientRect())));
+  gb.classList.toggle('ghost', under && now - goalAt > 4000);
 }
+let goalText = '', goalAt = 0;
 // Строка клавиш внизу: только то, что нужно прямо сейчас. Остальное — в меню «Управление».
 const rWord = () => G.room.rLabel || (G.R.sim || G.R.cool > 0 ? 'заново' : 'запуск');
 const canRun = () => G.room && G.room.run && G.R && !G.R.solved && G.S.phase === 'play';
@@ -1505,14 +1514,20 @@ G.hud = () => {
     }
     lastInv = inv;
   }
-  // надписи поверх поля: room.tags(R) → [{ x, y, text, below }]
+  // надписи поверх поля: room.tags(R) → [{ x, y, text, below, focus }]; focus — предмет, который не должно закрывать задание
   const tags = G.room && G.R && G.room.tags && G.S.phase === 'play' && !G.fading ? G.room.tags(G.R).slice() : [];
   if (G.R && G.R.solved && on && G.S.phase === 'play' && !G.fading && G.doors && G.doors.length) tags.push({ x: G.doors[0][0] * T + G.doors.length * T / 2, y: T + 22, text: 'Выход', below: true });
   const key = JSON.stringify(tags) + G.CW + 'x' + G.CH;
   if (key !== lastTags) {
     lastTags = key;
-    $('tags').innerHTML = tags.map(t => `<span class="tag${t.below ? ' below' : ''}${t.side ? ' side' : ''}" style="left:${(t.x + G.OX) / G.CW * 100}%;top:${(t.y + G.OY) / G.CH * 100}%"></span>`).join('');
-    [...$('tags').children].forEach((el, i) => { el.textContent = tags[i].text; });
+    $('tags').innerHTML = tags.map(t => `<span class="tag${t.below ? ' below' : ''}${t.side ? ' side' : ''}${t.focus ? ' focus' : ''}" style="left:${(t.x + G.OX) / G.CW * 100}%;top:${(t.y + G.OY) / G.CH * 100}%"></span>`).join('');
+    const c = cv && cv.getBoundingClientRect();
+    [...$('tags').children].forEach((el, i) => {
+      el.textContent = tags[i].text;
+      if (!c) return;   // подпись у края поля не уезжает за экран
+      const r = el.getBoundingClientRect(), L = Math.max(c.left, 0) + 4, Rr = Math.min(c.right, innerWidth) - 4;
+      if (r.left < L) el.style.marginLeft = (L - r.left) + 'px'; else if (r.right > Rr) el.style.marginLeft = (Rr - r.right) + 'px';
+    });
   }
 };
 
