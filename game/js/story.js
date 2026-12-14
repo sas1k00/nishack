@@ -3,7 +3,8 @@
 {
 const cx = G.cx, VW = G.VW, VH = G.VH;
 const b = (x, y, w, h, c) => { cx.fillStyle = c; cx.fillRect(Math.round(x), Math.round(y), w, h); };
-const px = (size) => `${size}px "Press Start 2P", monospace`;
+// формулы в катсцене — Literata, как и все формулы в игре
+const px = (size) => `600 ${size + 2}px Literata, Georgia, serif`;
 const hero = (x, y, s, fr) => { cx.imageSmoothingEnabled = false; cx.drawImage(G.HERO[fr || 0], Math.round(x), Math.round(y), 12 * s, 14 * s); };
 
 const A = G.academy;

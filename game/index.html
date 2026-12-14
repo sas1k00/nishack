@@ -11,7 +11,7 @@
 :root{
   color-scheme:dark;--bg:#1b1714;--ink:#f0e5cf;--mut:#caba9e;--accent:#d4aa74;
   --gold:#e4bf8a;--stone:#302821;--stone2:#3d3228;--edge:#1a1613;--line:#866c50;
-  --glass:rgba(40,32,25,.95);--px:"Tiny5","Press Start 2P",monospace;--body:"Literata",Georgia,serif;
+  --glass:rgba(40,32,25,.95);--px:"Pixeloid Sans",system-ui,sans-serif;--body:"Pixeloid Sans",system-ui,sans-serif;
   --paper:#e7cda5;--paper-light:#f0dbb9;--paper-ink:#38271d;--paper-muted:#655039;--paper-line:#ab865d
 }
 :root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
@@ -251,7 +251,7 @@ table.res th{color:#68472e;font-weight:650}
   .quick{font-size:11px}
 }
 /* Academy panels share stepped edges and brass details. */
-.box,.book{--body:"Literata",Georgia,serif}
+.box,.book{--body:"Pixeloid Sans",system-ui,sans-serif}
 #modal.encounter{background:radial-gradient(ellipse at center,#17110c82,#17110cdc)}
 #modal.encounter .box{
   max-width:610px;border-color:#a37c51;
@@ -517,32 +517,51 @@ body:has(> #modal.academy-front)>#toast{
   .academy-front :is(.front-button,.chapter-card,.title-copy){transition:none}
   .academy-front :is(.scene-glow,.scene-mote,.scene-star),.front-actions .front-button::before{animation:none}
 }
-/* Роли шрифтов. Tiny5 — заголовки, имена, кнопки, метки, реплики и короткие подсказки.
-   Literata — подробные объяснения учебника и формулы. Press Start 2P — только мелкие подписи на игровом поле. */
-:root{--say:"Tiny5","Press Start 2P",monospace}
-.say,#modal.dlg .say{font:clamp(18px,1.45vw,23px)/1.45 var(--say);letter-spacing:.02em}
-#toast{font:clamp(16px,1.2vw,19px)/1.4 var(--say);letter-spacing:.02em}
-.goalbar{font:clamp(15px,1.1vw,17px)/1.35 var(--say);letter-spacing:.01em}
-.hudbot>span:not(:empty){font:15px/1.4 var(--say)}
-.quick,.quick button{font:15px/1.25 var(--say)}
-.answer-options button{font:clamp(17px,1.3vw,20px)/1.3 var(--say);letter-spacing:.01em}
-.edu-question{font:clamp(18px,1.5vw,23px)/1.4 var(--say);letter-spacing:.01em}
-@media (max-width:700px){.goalbar{font-size:14px}.say,#modal.dlg .say{font-size:17px}#toast{font-size:15px}}
-@media (max-width:420px){.quick,.quick button{font-size:13px}}
-/* Tiny5 мельче Press Start 2P при том же кегле: подписи, рассчитанные на PS2P, увеличены */
-.skip{font-size:13px}
-.btabs button{font-size:15px}
-#ctl button{font-size:14px}#ctl button.run{font-size:16px}
-.front-actions .front-button{font-size:clamp(17px,1.65vw,26px)}
-.front-title .title-subtitle{font-size:clamp(17px,1.9vw,28px)}
-.chapter-context,.chapter-intro{font-size:14px}
-.chapter-number{font-size:13px}
-.chapter-title{font-size:clamp(15px,1.45vw,20px)}
-.chapter-topic{font-size:14px;line-height:1.4}
-.front-help p{font-size:14px}
-.rot{font-size:13px}
-.pad button{font-size:14px}.pad .p{font-size:12px}.pad .f{font-size:13px}
-@media (max-width:700px){.goalbar b{font-size:12px}.tools button{font-size:13px}.front-help dl{font-size:14px}.front-help kbd{font-size:12px}}
+/* Типографика. Pixeloid Sans: Regular — текст (реплики, вопросы, ответы, подсказки, HUD, подписи),
+   Bold — заголовки, кнопки, имена, названия глав. Пиксельная сетка шрифта — 9 px на кегль, поэтому кегли кратны 9:
+   18 px — текст, 27 px — заголовки (на телефонах с плотностью 3× чётки и 15 px). Literata — только формулы. */
+:root{--px:"Pixeloid Sans",system-ui,sans-serif;--body:"Pixeloid Sans",system-ui,sans-serif;--say:"Pixeloid Sans",system-ui,sans-serif;--math:"Literata",Georgia,serif}
+html{font-synthesis:none}
+.box,.book{--body:"Pixeloid Sans",system-ui,sans-serif}
+body{font:18px/1.5 var(--px)}
+b,strong{font-weight:700}
+/* Regular, 18 px */
+.box,.book,.say,#modal.dlg .say,#toast,.goalbar,.hudbot>span:not(:empty),.quick,.tag,kbd,.next,.note,.box .note,.simple,.scroll-copy,
+.answer-options button,.edu-question,.variables,.bars,.book #goal,.bhead .collection-text,table.res,.result-totals dt,.result-totals dd,
+.score-entry>span,.score-entry small,.box .score-change,.rot,.chapter-context,.chapter-intro,.chapter-number,.chapter-topic,
+.front-help p,.front-help dl,.front-help kbd,body:has(> #modal.academy-front)>#toast,.edu-kicker,.page-number,.chapter-index,.newp,#bookBtn .dot{
+  font-family:var(--px);font-size:18px;font-weight:400;letter-spacing:0;line-height:1.5}
+kbd,.front-help kbd,.newp,#bookBtn .dot{line-height:1}
+.tag{line-height:1.35}
+.edu-kicker,.page-number{color:var(--gold)}
+/* Bold, 18 px: кнопки, имена, короткие заголовки */
+button,.quick button,.who,#modal.dlg .scene-chapter,.goalbar b,.goal-index,.chapter-title,.bhead .run,table.res caption,
+.howto summary,#ctl .val,.tabs button,.btabs button,#ctl button,#ctl button.run,.skip,body:has(> #modal.academy-front) .tools button{
+  font-family:var(--px);font-size:18px;font-weight:700;letter-spacing:0;line-height:1.3}
+.who{line-height:1.5}
+.result-totals dd,.variables dt,table.res th{font-weight:700}
+/* Bold, 27 px: заголовки окон, учебника, глав и меню */
+.box h3,.book h3,.page h3,.chapter-header h1,.controls-heading h2,.front-actions .front-button{
+  font-family:var(--px);font-size:27px;font-weight:700;letter-spacing:0;line-height:1.35}
+.front-title .title-subtitle{font:400 27px/1.5 var(--px);letter-spacing:0}
+.score-entry strong{font:700 36px/1.25 var(--px)}
+/* Формулы и обозначения — Literata */
+.fml,.page .fml,.m,.variables dt{font-family:var(--math)}
+/* Надпись «Параграф» на титуле остаётся прежней */
+.front-title h1{font-family:"Press Start 2P",monospace;font-weight:400}
+@media (max-width:700px){
+  .front-actions .front-button,.chapter-header h1,.controls-heading h2{font-size:18px}
+  .front-title .title-subtitle{font-size:18px}
+  .goalbar,.goalbar b,.goal-index,#toast,.hudbot>span:not(:empty),.quick,.quick button,.tag,.next,.skip,
+  .chapter-context,.chapter-intro,.chapter-number,.chapter-topic,.front-help p,.front-help dl,.front-help kbd,.rot{font-size:15px}
+}
+.pad button{font:700 15px/1.3 var(--px)}.pad .p,.pad .f{font-size:12px}
+/* межстрочный интервал в целых пикселях — строки не размываются; ответы и вопросы чуть плотнее */
+.answer-options button,.edu-question{line-height:24px}
+@media (max-height:820px){.box,.box p,.edu-question,.answer-options button{line-height:24px}}
+/* место под кнопку «Пропустить», она стала шире */
+#modal.dlg .scene-chapter,.box.cut .who{padding-right:175px}
+@media (max-width:700px){#modal.dlg .scene-chapter{padding-right:0;margin-top:34px}.box.cut .who{padding-right:0;margin-top:30px}#modal.dlg .box.cut:not(:has(.scene-chapter)) .say{margin-top:6px}}
 /* живой учебник: портрет у его реплик */
 .face{image-rendering:pixelated;image-rendering:crisp-edges;flex:none}
 #modal.dlg .box.has-face{position:relative;padding-left:calc(clamp(14px,2.4vw,25px) + 92px)}
@@ -552,7 +571,7 @@ body:has(> #modal.academy-front)>#toast{
 #toast>.face{width:36px;height:39px}
 @media (max-width:540px){#modal.dlg .box.has-face{padding-left:calc(14px + 58px)}#modal.dlg .box.has-face>.face{width:48px;height:52px;left:10px}}
 /* телефон горизонтально: меньше подписи и подсказка не закрывает середину поля */
-@media (max-height:500px){.tag{font-size:12px;padding:2px 5px;max-width:min(220px,40vw)}#toast{font-size:13px;max-width:min(560px,66vw);padding:5px 9px}#toast>.face{width:28px;height:30px}}
+@media (max-height:500px){.tag{font-size:15px;padding:2px 5px;max-width:min(220px,40vw)}#toast{font-size:15px;max-width:min(560px,66vw);padding:5px 9px}#toast>.face{width:28px;height:30px}}
 </style>
 </head>
 <body>

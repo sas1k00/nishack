@@ -230,7 +230,7 @@ function drawBanner(dt) {
   b.t += dt; if (b.t > 1.6) { G.banner = null; return; }
   const k = Math.min(1, b.t / .18), sc = b.t < .18 ? .6 + .4 * k + Math.sin(k * Math.PI) * .25 : 1, a = b.t > 1.3 ? 1 - (b.t - 1.3) / .3 : 1;
   cx.save(); cx.globalAlpha = a; cx.translate(VW / 2, VH / 2 - 20); cx.scale(sc, sc);
-  cx.font = '16px "Press Start 2P", monospace'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+  cx.font = '700 18px "Pixeloid Sans", sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
   const w = cx.measureText(b.text).width + 20;
   box(-w / 2 - 2, -16, w + 4, 32, '#211a15'); box(-w / 2, -14, w, 28, '#35291f'); box(-w / 2, -14, w, 2, b.col); box(-w / 2, 12, w, 2, b.col);
   cx.fillStyle = '#07040d'; cx.fillText(b.text, 1, 2); cx.fillStyle = b.col; cx.fillText(b.text, 0, 1);
@@ -426,7 +426,7 @@ function drawFX(dt) {
     box(left + 3, -20, tw - 6, 1, '#f7e8c8');
     box(left + 11, -5, tw - 22, 1, '#c8a475');
     box(left + 6, 13, tw - 12, 1, '#d6b78c');
-    cx.font = '6px "Press Start 2P", monospace'; cx.fillStyle = '#714b2a'; cx.fillText('ЗАКОН ОТКРЫТ', 0, -13);
+    cx.font = '700 9px "Pixeloid Sans", sans-serif'; cx.fillStyle = '#714b2a'; cx.fillText('ЗАКОН ОТКРЫТ', 0, -13);
     cx.font = mathFont; cx.fillStyle = '#36251a'; cx.fillText(f.text, 0, 6, tw - 22);
   }
   cx.restore();
@@ -1268,7 +1268,7 @@ function prompt() {
     if (!target || target.noPrompt) return;
     const verb = both ? '' : /^(взять|положить|насыпать|забрать|заправить|прочитать)(?=\s|$)/u
       .exec(target.label || '')?.[1] || '';
-    cx.font = '8px "Press Start 2P", monospace';
+    cx.font = '9px "Pixeloid Sans", sans-serif';
     const width = verb ? 14 + Math.ceil(cx.measureText(verb).width) : 11;
     const x = Math.max(-G.OX + 2, Math.min(VW + G.OX - width - 2, Math.round(target.x - width / 2) + offset));
     const y = Math.max(-G.OY + 2, Math.round(target.y) - (verb ? 21 : 19) + bob);

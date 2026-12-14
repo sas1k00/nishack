@@ -323,17 +323,17 @@ const R1 = {
     f.strokeStyle = '#bda07d'; f.setLineDash([3, 3]); f.lineWidth = 1.5; f.beginPath(); f.moveTo(L.x, L.y); f.lineTo(L.x, by); f.stroke(); f.setLineDash([]);
     f.fillStyle = '#d9b98c'; f.strokeStyle = ink; f.fillRect(L.x - bw / 2, by, bw, 9); f.strokeRect(L.x - bw / 2, by, bw, 9);
     f.fillStyle = 'rgba(0,0,0,.55)'; f.fillRect(0, 132, pv.x - .4 * u, H - 132);
-    f.fillStyle = ink; f.font = '8px "Press Start 2P",monospace'; f.textAlign = 'center'; f.fillText('мост 8 кг', L.x, Math.min(by + 24, H - 4));
+    f.fillStyle = ink; f.font = '9px "Pixeloid Sans",sans-serif'; f.textAlign = 'center'; f.fillText('мост 8 кг', L.x, Math.min(by + 24, H - 4));
     f.fillStyle = '#cfd3dc'; f.beginPath(); f.moveTo(pv.x, pv.y + 3); f.lineTo(pv.x - 12, pv.y + 32); f.lineTo(pv.x + 12, pv.y + 32); f.closePath(); f.fill(); f.stroke();
     f.beginPath(); f.moveTo(pv.x - .4 * u, pv.y + 32); f.lineTo(W - 6, pv.y + 32); f.stroke();
-    f.fillStyle = '#cbb391'; f.font = '8px "Press Start 2P",monospace'; f.fillText('опора', pv.x, pv.y + 47);
+    f.fillStyle = '#cbb391'; f.font = '9px "Pixeloid Sans",sans-serif'; f.fillText('опора', pv.x, pv.y + 47);
     const dl = rp(-2, 0), dy2 = pv.y - 30; f.strokeStyle = '#edbd79'; f.lineWidth = 1.5; f.beginPath(); f.moveTo(dl.x, dy2); f.lineTo(pv.x, dy2); f.moveTo(dl.x, dy2 - 4); f.lineTo(dl.x, dy2 + 4); f.moveTo(pv.x, dy2 - 4); f.lineTo(pv.x, dy2 + 4); f.stroke(); f.lineWidth = 1; f.strokeStyle = ink;
-    f.fillStyle = '#edbd79'; f.font = '8px "Press Start 2P",monospace'; f.fillText('2 м', (dl.x + pv.x) / 2, dy2 - 5);
+    f.fillStyle = '#edbd79'; f.font = '9px "Pixeloid Sans",sans-serif'; f.fillText('2 м', (dl.x + pv.x) / 2, dy2 - 5);
     const p = [rp(-2.3, -4), rp(4.4, -4), rp(4.4, 4), rp(-2.3, 4)];
     f.fillStyle = '#c89a62'; f.beginPath(); p.forEach((q, i) => i ? f.lineTo(q.x, q.y) : f.moveTo(q.x, q.y)); f.closePath(); f.fill(); f.stroke();
-    f.fillStyle = ink; f.font = '8px "Press Start 2P",monospace';
+    f.fillStyle = ink; f.font = '9px "Pixeloid Sans",sans-serif';
     for (let d = 1; d <= 4; d++) { const t1 = rp(d, 4), t2 = rp(d, 9), lb = rp(d, 21); f.beginPath(); f.moveTo(t1.x, t1.y); f.lineTo(t2.x, t2.y); f.stroke(); f.fillText(d + ' м', lb.x, lb.y); }
-    for (const w of R.w) { if (!w.slot) continue; const q = rp(w.slot, -4), h = 10 + w.m * 4, ww = Math.min(u * .8, 14 + w.m * 3); f.fillStyle = '#777b72'; f.fillRect(q.x - ww / 2, q.y - h, ww, h); f.strokeRect(q.x - ww / 2, q.y - h, ww, h); f.fillStyle = '#edbd79'; f.font = '8px "Press Start 2P",monospace'; f.fillText(w.m + ' кг', q.x, q.y - h - 4); }
+    for (const w of R.w) { if (!w.slot) continue; const q = rp(w.slot, -4), h = 10 + w.m * 4, ww = Math.min(u * .8, 14 + w.m * 3); f.fillStyle = '#777b72'; f.fillRect(q.x - ww / 2, q.y - h, ww, h); f.strokeRect(q.x - ww / 2, q.y - h, ww, h); f.fillStyle = '#edbd79'; f.font = '9px "Pixeloid Sans",sans-serif'; f.fillText(w.m + ' кг', q.x, q.y - h - 4); }
     f.textAlign = 'left';
     const b1 = G.$('b1'), b2 = G.$('b2'); if (b1) { b1.style.width = (NEED / MAXM * 100) + '%'; b2.style.width = Math.min(100, moment(R) / MAXM * 100) + '%'; }
   },
@@ -403,7 +403,7 @@ const R2 = {
   lights: R => R.solved ? [[16 * T, 7.5 * T, 40, G.warmRoom() ? 'rgba(231,179,108,.22)' : 'rgba(176,124,255,.4)']] : [],
   page(R) {
     const n = R.sand.reduce((a, b) => a + b, 0), before = R.sand.slice(0, 15).reduce((a, b) => a + b, 0);
-    return `<h3>Закон 1. Трение</h3><p>Сила трения тормозит тело. Она зависит от поверхности: у каждой свой <b>коэффициент трения μ</b>.</p><div class="fml">F = μ · N</div><p>В игре лёд: μ = 0,05, песок: μ = 0,3 — тормозит в 6 раз сильнее. Если тело скользит по ровному полу и μ не меняется, его тормозной путь <b>s = v² / (2μg)</b>.</p><div class="mine"><b>Что сделал ты:</b> насыпал песок на ${n} ${n === 1 ? 'клетку' : n < 5 ? 'клетки' : 'клеток'}, из них ${before} до плиты. Шар остановился ровно на плите.</div>`;
+    return `<h3>Закон 1. Трение</h3><p>Сила трения тормозит тело. Она зависит от поверхности: у каждой свой <b>коэффициент трения μ</b>.</p><div class="fml">F = μ · N</div><p>В игре лёд: μ = 0,05, песок: μ = 0,3 — тормозит в 6 раз сильнее. Если тело скользит по ровному полу и μ не меняется, его тормозной путь <b class="m">s = v² / (2μg)</b>.</p><div class="mine"><b>Что сделал ты:</b> насыпал песок на ${n} ${n === 1 ? 'клетку' : n < 5 ? 'клетки' : 'клеток'}, из них ${before} до плиты. Шар остановился ровно на плите.</div>`;
   }
 };
 
@@ -658,7 +658,7 @@ const RG = {
   },
   page(R) {
     const u = R.used, f = v => v == null ? '—' : fmt(v), s2 = u.s2 || [];
-    return `<h3>Закон 2. Гравитация</h3><p>Все тела падают с одинаковым ускорением <b>g</b>, если не мешает воздух. На Земле g = 9,8 м/с², на Марсе — 3,7, на Луне — 1,6. Сила тяжести <b>F = m · g</b>.</p><div class="fml">L = v² / g</div><p>Чем меньше g, тем дольше полёт, а значит прыжок выше и дальше. <b>L = v² / g</b> — дальность прыжка со скоростью v под углом 45°. Она верна, только если g постоянна, воздуха нет, а старт и посадка на одной высоте. Если толкнуться прямо вверх со скоростью v, высота <b>h = v² / (2g)</b>, а время полёта <b>t = 2v / g</b>. Когда ты менял g в полёте, работало более общее правило: скорость сохраняется, а дальше тело разгоняется вниз уже с новым ускорением.</p><div class="mine"><b>Что сделал ты:</b><br>Пропасть 5,5 м перелетел при g = ${f(u.s1)} м/с².<br>Под шипами: толчок при g = ${f(s2[0])}, посадка при g = ${f(s2[1])}${s2[0] != null && s2[0] !== s2[1] ? ' — ты сменил g прямо в полёте' : ''}.<br>Наверх на 6 м запрыгнул при g = ${f(u.s3)}.<br>Под плитой пробежал при g = ${f(u.s4)}: при слабой тяжести она падала дольше.</div>`;
+    return `<h3>Закон 2. Гравитация</h3><p>Все тела падают с одинаковым ускорением <b>g</b>, если не мешает воздух. На Земле g = 9,8 м/с², на Марсе — 3,7, на Луне — 1,6. Сила тяжести <b class="m">F = m · g</b>.</p><div class="fml">L = v² / g</div><p>Чем меньше g, тем дольше полёт, а значит прыжок выше и дальше. <b class="m">L = v² / g</b> — дальность прыжка со скоростью v под углом 45°. Она верна, только если g постоянна, воздуха нет, а старт и посадка на одной высоте. Если толкнуться прямо вверх со скоростью v, высота <b class="m">h = v² / (2g)</b>, а время полёта <b class="m">t = 2v / g</b>. Когда ты менял g в полёте, работало более общее правило: скорость сохраняется, а дальше тело разгоняется вниз уже с новым ускорением.</p><div class="mine"><b>Что сделал ты:</b><br>Пропасть 5,5 м перелетел при g = ${f(u.s1)} м/с².<br>Под шипами: толчок при g = ${f(s2[0])}, посадка при g = ${f(s2[1])}${s2[0] != null && s2[0] !== s2[1] ? ' — ты сменил g прямо в полёте' : ''}.<br>Наверх на 6 м запрыгнул при g = ${f(u.s3)}.<br>Под плитой пробежал при g = ${f(u.s4)}: при слабой тяжести она падала дольше.</div>`;
   }
 };
 
@@ -1275,7 +1275,7 @@ const R6 = {
   lights: R => { const L = [[PCX, PCY, 45, 'rgba(150,177,184,.08)']]; if (R.orb && R.orb.phase === 'lift') L.push([C(10), 10 * T + 13 - R.orb.t * R.orb.t * 260, 40, 'rgba(255,150,60,.5)']); return L; },
   page(R) {
     const [e, m] = R.done;
-    return `<h3>Закон 6. Первая космическая скорость</h3><p>Чтобы летать вокруг планеты по кругу и не падать, нужна скорость <b>v₁</b>. Она зависит от силы тяжести g и радиуса планеты R.</p><div class="fml">v₁ = √(g · R)</div><p>Медленнее — спутник падает. Быстрее — орбита вытягивается. Если скорость больше <b>второй космической v₂ = √2 · v₁</b> (у Земли 11,2 км/с), спутник улетает навсегда.</p><div class="mine"><b>Что сделал ты:</b><br>Земля: орбита при v = ${fmt(e)} км/с (точно: 7,9 км/с)<br>Марс: орбита при v = ${fmt(m)} км/с (точно: 3,5 км/с)${R.seen[3] ? '<br>А ещё ты разогнался до второй космической и отправил спутник в дальний космос.' : ''}</div>`;
+    return `<h3>Закон 6. Первая космическая скорость</h3><p>Чтобы летать вокруг планеты по кругу и не падать, нужна скорость <b class="m">v₁</b>. Она зависит от силы тяжести g и радиуса планеты R.</p><div class="fml">v₁ = √(g · R)</div><p>Медленнее — спутник падает. Быстрее — орбита вытягивается. Если скорость больше <b>второй космической <span class="m">v₂ = √2 · v₁</span></b> (у Земли 11,2 км/с), спутник улетает навсегда.</p><div class="mine"><b>Что сделал ты:</b><br>Земля: орбита при v = ${fmt(e)} км/с (точно: 7,9 км/с)<br>Марс: орбита при v = ${fmt(m)} км/с (точно: 3,5 км/с)${R.seen[3] ? '<br>А ещё ты разогнался до второй космической и отправил спутник в дальний космос.' : ''}</div>`;
   }
 };
 

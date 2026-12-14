@@ -142,7 +142,7 @@ G.book.anim = () => {
   const W = c.clientWidth || 300, H = 120, r = devicePixelRatio || 1;
   if (c.width !== Math.round(W * r)) { c.width = Math.round(W * r); c.height = Math.round(H * r); }
   const f = c.getContext('2d'); f.setTransform(r, 0, 0, r, 0, 0); f.clearRect(0, 0, W, H);
-  f.font = '8px "Press Start 2P",monospace'; f.textBaseline = 'alphabetic';
+  f.font = '9px "Pixeloid Sans",sans-serif'; f.textBaseline = 'alphabetic';
   ILL[c.dataset.law](f, W, H, G.RM ? 2 : G.time);
 };
 // Два раздела: «Задание» (цель и управление опытом) и «Страницы» (открытые законы)
@@ -198,10 +198,10 @@ $('ctl').addEventListener('input', e => {
 /* ---------- вопросы до и после ---------- */
 const NO = 'Не знаю';
 // Картинки к вопросам: рисунки учебника в стиле самой игры. Шар, ящик и гиря — те же пиксельные спрайты,
-// лёд, песок и камень — палитра комнат. Без плавных градиентов; слова — Tiny5, формулы и величины — Literata.
+// лёд, песок и камень — палитра комнат. Без плавных градиентов; слова — Pixeloid Sans, формулы и величины — Literata.
 let svN = 0;
 const INK = '#3a3129', ACC = '#b4643a', PAPER = '#f3e8d2', AC = G.academy, PC = G.poleColors;
-const LBL = 'Tiny5,monospace', MATH = 'Literata,Georgia,serif';
+const LBL = "'Pixeloid Sans',sans-serif", MATH = 'Literata,Georgia,serif';
 const sv = (body, h, defs) => `<svg class="qimg" viewBox="0 0 360 ${h}" role="img" aria-hidden="true" shape-rendering="crispEdges" font-family="${LBL}" font-size="13" fill="${INK}"><defs>${defs || ''}<marker id="ar${svN}" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="6" orient="auto"><path d="M0 0 L12 6 L0 12z" fill="${ACC}"/></marker></defs><rect width="360" height="${h}" fill="${PAPER}"/>${body}</svg>`;
 // o.m — математическая подпись (Literata, курсив для величин)
 const tx = (x, y, s, o = {}) => `<text x="${x}" y="${y}" text-anchor="${o.a || 'middle'}" fill="${o.c || INK}"${o.m ? ` font-family="${MATH}" font-style="${o.up ? 'normal' : 'italic'}" font-weight="600"` : ''}${o.s ? ` font-size="${o.s}"` : ''}>${s}</text>`;
@@ -235,7 +235,7 @@ const strip = (k, x0, y, w) => {
 // трение: одинаковые ящики, одинаковая начальная скорость, разные полы
 const lanes = rows => {
   ++svN; const h = 44 + rows.length * 48;
-  let b = tx(206, 18, 'одинаковые ящики, одинаковая скорость') + tx(342, 18, 'v₀', { m: 1, c: ACC, a: 'end', s: 15 });
+  let b = tx(320, 18, 'одинаковые ящики, одинаковая скорость', { a: 'end', s: 12 }) + tx(325, 18, 'v₀', { m: 1, c: ACC, a: 'start', s: 15 });
   rows.forEach((k, i) => {
     const y = 66 + i * 48;
     b += strip(k, 78, y, 270) + tx(68, y + 12, k, { a: 'end', s: 14 });
