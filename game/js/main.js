@@ -11,8 +11,11 @@ G.loadRoom = i => {
   const [sx, sy] = G.room.start; G.P.x = sx * T + 8; G.P.y = sy * T + 12; G.P.face = 1;
   G.P.z = 0; G.P.sc = 1; G.slow = 0; G.fx = null;
   G.bake(); G.playing = false; G.book.toggle(false); G.book.show('task'); G.refresh(); G.music.play(G.room.music || 'dungeon'); G.parts = []; G.banner = null;
-  const intro = G.room.scene ? cb => G.playScene(G.room.scene(G.R), cb) : cb => G.dialog(G.room.intro, cb);
-  intro(() => askGuess(() => { G.playing = true; const tb = matchMedia('(pointer:coarse)').matches ? 'Кнопка «Учебник»' : 'Учебник (Tab)', run = matchMedia('(pointer:coarse)').matches ? 'кнопка «Запуск»' : 'R'; const tip = G.room.tip && !matchMedia('(pointer:coarse)').matches ? G.room.tip : G.room.quick ? (matchMedia('(pointer:coarse)').matches ? 'Кнопки − и + внизу меняют настройку, ▸ — следующая' : 'Z / X — меняй настройку, C — следующая, R — запуск') : G.room.run ? 'Запуск опыта — ' + run : i === 0 ? (matchMedia('(pointer:coarse)').matches ? 'Джойстик слева, до упора — бег. Нажми на предмет, чтобы взять или поставить' : tb + ': задание и страницы') : ''; if (tip) G.toast(tip, i === 0 ? 6 : 4); G.refresh(); }));
+  // порядок: задача → гипотеза → опыт. Шаги сценки с post: true (показывают ответ) идут только после догадки
+  const steps = G.room.scene ? G.room.scene(G.R) : null, before = steps && steps.filter(st => !st.post), after = steps ? steps.filter(st => st.post) : [];
+  const intro = steps ? cb => G.playScene(before, cb) : cb => G.dialog(G.room.intro, cb);
+  const demo = cb => after.length ? G.playScene(after, cb) : cb();
+  intro(() => askGuess(() => demo(() => { G.playing = true; const tb = matchMedia('(pointer:coarse)').matches ? 'Кнопка «Учебник»' : 'Учебник (Tab)', run = matchMedia('(pointer:coarse)').matches ? 'кнопка «Запуск»' : 'R'; const tip = G.room.tip && !matchMedia('(pointer:coarse)').matches ? G.room.tip : G.room.quick ? (matchMedia('(pointer:coarse)').matches ? 'Кнопки − и + внизу меняют настройку, ▸ — следующая' : 'Z / X — меняй настройку, C — следующая, R — запуск') : G.room.run ? 'Запуск опыта — ' + run : i === 0 ? (matchMedia('(pointer:coarse)').matches ? 'Джойстик слева, до упора — бег. Нажми на предмет, чтобы взять или поставить' : tb + ': задание и страницы') : ''; if (tip) G.toast(tip, i === 0 ? 6 : 4); G.refresh(); })));
 };
 
 // Догадка в начале комнаты: room.guess = { q, opts, r, why }. Ничего не блокирует, ответ раскрывается на странице учебника.
@@ -36,8 +39,8 @@ function finishRun(res) {
   const pm = '';
   if (res.noCount) { G.sfx.fail(); G.shake(2, .25); G.toast(res.msg, 7); R.cool = .8; G.refresh(); return; }
   if (res.next) { G.toast(res.msg + pm, 6); G.sfx.win(); R.cool = .8; G.refresh(); return; }
-  if (res.ok) { G.toast('Получилось!' + pm); G.solve(); }
-  else { R.fails++; R.allFails = (R.allFails || 0) + 1; G.sfx.fail(); G.shake(2, .25); const h = (room.hint ? room.hint(R) : '') || (R.fails === 1 ? 'Учебник: ' + QUIPS[(Math.random() * QUIPS.length) | 0] : ''); G.toast(res.msg + pm + (h ? ' ' + h : ''), 7); R.cool = .8; }
+  if (res.ok) { G.toast('Получилось!' + pm, 0, 'joy'); G.solve(); }
+  else { R.fails++; R.allFails = (R.allFails || 0) + 1; G.sfx.fail(); G.shake(2, .25); const h = (room.hint ? room.hint(R) : '') || (R.fails === 1 ? 'Учебник: ' + QUIPS[(Math.random() * QUIPS.length) | 0] : ''); G.toast(res.msg + pm + (h ? ' ' + h : ''), 7, 'wow'); R.cool = .8; }
   G.refresh();
 }
 
@@ -74,10 +77,11 @@ G.solve = () => {
 };
 
 let fade = null;
-G.fade = cb => { fade = { t: 0, cb, done: false }; G.fading = true; };
+// page: вместо затемнения — лист учебника перелистывается (переход между главами)
+G.fade = (cb, page) => { fade = { t: 0, cb, done: false, page }; G.fading = true; G.pageX = null; if (page) G.sfx.page(); };
 G.next = () => {
   G.playing = false; G.sfx.door();
-  G.fade(() => { if (G.S.jury) juryMenu(); else if (G.S.room < G.ROOMS.length - 1) G.loadRoom(G.S.room + 1); else finish(); });
+  G.fade(() => { if (G.S.jury) juryMenu(); else if (G.S.room < G.ROOMS.length - 1) G.loadRoom(G.S.room + 1); else finish(); }, !G.S.jury && G.S.room < G.ROOMS.length - 1);
 };
 
 function backdrop() {
@@ -199,10 +203,13 @@ function title() {
   G.drawChapterArt(G.$('frontHelpArt'), 'combined');
 }
 function finish() {
-  G.S.phase = 'done'; G.playing = false;
+  G.playing = false;
+  G.story.play(() => {
+  G.S.phase = 'done';
   G.music.play('story');
-  G.card('<h3>Ты выбрался из учебника!</h3><p>Все страницы записаны. Ещё ' + G.TESTS.post.length + ' вопросов — посмотрим, что изменилось.</p>', 'Дальше', () =>
+  G.card('<h3>Последняя проверка</h3><p>Ещё ' + G.TESTS.post.length + ' вопросов на те же темы, что и в начале. Посмотрим, что изменилось.</p>', 'Дальше', () =>
     G.runTest('post', r => { G.S.post = r; results(); }), true);
+  }, G.story.ending);
 }
 function results() {
   const S = G.S, pre = S.pre || [], post = S.post || [], cnt = a => a.filter(Boolean).length;
@@ -225,7 +232,7 @@ function results() {
       <div><dt>Формулы возвращены</dt><dd>${recovered} из ${G.LAWS.length}</dd></div>
       <div><dt>Звёзды</dt><dd>${stars} из ${G.ROOMS.length * 3}</dd></div>
       <div><dt>Свитки найдены</dt><dd>${scrolls} из ${scrollTotal}</dd></div></dl>
-    <p class="note">Для защиты: соберите такие итоги с 5–10 одноклассников.</p></section>`, 'Играть снова', () => { G.S = fresh(); title(); }, true);
+    </section>`, 'Играть снова', () => { G.S = fresh(); title(); }, true);
 }
 
 /* ---------- главный цикл ---------- */
@@ -253,6 +260,8 @@ function frame(t) {
     if (fade.t < .35) G.fadeA = fade.t / .35;
     else if (!fade.done) { fade.done = true; G.fadeA = 1; fade.cb(); }
     else { G.fadeA = Math.max(0, 1 - (fade.t - .35) / .35); if (G.fadeA <= 0) { fade = null; G.fading = false; } }
+    // лист: справа налево накрывает старую главу, затем уходит влево и открывает новую
+    G.pageX = fade && fade.page ? (fade.done ? -Math.min(1, (fade.t - .35) / .35) : 1 - G.fadeA) : null;
   }
   G.tickToast(dt); G.hud(); G.audio.frame(raw);
   requestAnimationFrame(frame);

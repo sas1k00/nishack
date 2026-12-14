@@ -46,6 +46,13 @@ G.HERO = [
   pixelSprite([...student, '...kPkkpk...', '...kk..kk...'], studentColors),
   pixelSprite([...student, '..kPk.kpPk..', '..kk....kk..'], studentColors)
 ];
+// В комнатах герой чуть крупнее (14×17 вместо 12×14): те же пиксели, повторены щёки, лоб, туловище и ноги —
+// так спрайт остаётся чётким. Хитбокс и физика не меняются. Во вступлении — прежний спрайт.
+const grow = rows => rows.flatMap((r, y) => [4, 9, 12].includes(y) ? [r, r] : [r]).map(r => [...r].flatMap((c, x) => x === 3 || x === 8 ? [c, c] : [c]).join(''));
+G.HERO_BIG = [
+  pixelSprite(grow([...student, '...kPkkpk...', '...kk..kk...']), studentColors),
+  pixelSprite(grow([...student, '..kPk.kpPk..', '..kk....kk..']), studentColors)
+];
 
 /* ---------- Warm Stone Academy ---------- */
 const A = G.academy = {
@@ -294,6 +301,50 @@ function drawStones() {
   }
 }
 
+/* ---------- живой учебник: маленький портрет у его реплик (тот же дух-книга, что в заставке) ---------- */
+// mood: calm — обычный, wow — удивлён (неудача, опасность), joy — доволен (успех). Парит и моргает.
+const faces = new Set(); let faceRAF = 0;
+G.moodOf = s => /провал|упал|улетел|улетит|пропаст|мимо|не так|Ой|Ого|Осторожно|обиделись|сбежали|рассыпа|перевесил|сломал/i.test(s) ? 'wow'
+  : /Готово|Отлично|Верно|Молодец|Получилось|у тебя|открыт|Вот и|здравствуй|найдены|Правильно|домой/i.test(s) ? 'joy' : 'calm';
+function paintFace(c, t) {
+  const f = c.getContext('2d'), A = G.academy, mood = c.dataset.mood;
+  f.clearRect(0, 0, c.width, c.height);
+  const ox = 12, oy = 12 + (RM ? 0 : Math.round(Math.sin(t * 2.4)));
+  const p = (dx, dy, w, h, col) => { f.fillStyle = col; f.fillRect(ox + dx, oy + dy, w, h); };
+  p(-8, -9, 16, 19, '#322620'); p(-10, -7, 20, 15, '#392b24');
+  p(-7, -8, 16, 3, '#b99e76'); p(-6, -9, 14, 1, '#e8d5ad'); p(-6, -8, 15, 1, '#f0dfb8'); p(-5, -7, 13, 1, '#ccba93');
+  p(-7, -6, 16, 13, '#895147'); p(-6, -4, 14, 9, '#9c5e4b');
+  p(-9, -7, 3, 16, '#593b32'); p(-9, -6, 1, 13, '#ac805c');
+  for (const dy of [-4, 4]) p(-9, dy, 3, 1, '#ca9d70');
+  p(-6, -5, 13, 1, '#c49a71'); p(-6, 6, 13, 1, '#bd9166'); p(8, -4, 1, 10, '#5e3b31');
+  for (const ex of [-6, 6]) for (const dy of [-5, 5]) p(ex, dy, 2, 1, '#e4bf89');
+  p(-6, 8, 14, 1, '#d3b990'); p(-5, 9, 12, 1, '#928268');
+  p(2, 8, 2, 4, A.red); p(2, 8, 1, 3, '#be6c58');
+  const ink = '#36312d', lip = '#4f302a', blink = !RM && mood !== 'wow' && t % 3.2 > 3.05;
+  for (const ex of [-5, 2]) {
+    if (mood === 'joy') { p(ex, -1, 1, 1, ink); p(ex + 1, -2, 2, 1, ink); p(ex + 3, -1, 1, 1, ink); continue; }
+    const top = mood === 'wow' ? -3 : -2, hh = mood === 'wow' ? 5 : 4;
+    p(ex, top, 4, hh, '#733e36'); p(ex, top, 4, blink ? 1 : hh - 1, A.paper);
+    if (!blink) { p(ex + 1, top + 1, 2, 2, ink); p(ex + 1, top + 1, 1, 1, '#ae987a'); }
+  }
+  if (mood === 'joy') { p(-4, 2, 2, 1, '#c48063'); p(5, 2, 2, 1, '#c48063'); p(-2, 3, 1, 1, lip); p(-1, 4, 4, 1, lip); p(3, 3, 1, 1, lip); }
+  else if (mood === 'wow') { p(-3, 2, 1, 1, '#c48063'); p(5, 2, 1, 1, '#c48063'); p(0, 3, 2, 3, lip); }
+  else { p(-3, 2, 1, 1, '#c48063'); p(5, 2, 1, 1, '#c48063'); p(-1, 3, 3, 1, lip); p(0, 4, 2, 1, '#d5a582'); }
+}
+function faceTick(now) {
+  faceRAF = 0;
+  for (const c of faces) { if (!c.isConnected) faces.delete(c); else paintFace(c, now / 1000); }
+  if (faces.size && !RM) faceRAF = requestAnimationFrame(faceTick);
+}
+G.face = (host, mood) => {
+  const c = document.createElement('canvas'); c.width = 24; c.height = 26; c.className = 'face'; c.dataset.mood = mood || 'calm';
+  c.setAttribute('aria-hidden', 'true'); host.prepend(c); faces.add(c);
+  if (!faceRAF) faceRAF = requestAnimationFrame(faceTick);
+  return c;
+};
+// панель диалога: если говорит учебник — портрет слева
+G.faceBox = (box, who, say, mood) => { if (who === 'Учебник') { box.classList.add('has-face'); G.face(box, mood || G.moodOf(say)); } };
+
 /* ---------- сценки в начале комнаты: room.scene(R) → шаги ---------- */
 // Шаг: { d: секунды, act(R) — в начале, upd(R, k, dt) — каждый кадр (k от 0 до 1), focus: [x, y, r] — луч света,
 //        say: 'реплика учебника' — ждёт E }. Esc или «Пропустить» — сразу к игре.
@@ -312,7 +363,7 @@ function cineStep() {
     md.className = 'on dlg cine';
     md.innerHTML = '<div class="box cut"><p class="scene-chapter"></p><button class="skip" id="skipScene">Пропустить &gt;&gt;</button><div class="who"></div><p class="say"></p><span class="next">E — дальше</span></div>';
     md.querySelector('.scene-chapter').textContent = G.room.title;
-    md.querySelector('.who').textContent = s.who || 'Учебник'; md.querySelector('.say').textContent = s.say;
+    md.querySelector('.who').textContent = s.who || 'Учебник'; md.querySelector('.say').textContent = s.say; G.faceBox(md.querySelector('.box'), s.who || 'Учебник', s.say, s.mood);
     $('skipScene').onclick = e => { e.stopPropagation(); G.cineSkip(); }; G.sfx.blip();
   } else { md.className = ''; md.innerHTML = ''; }
 }
@@ -362,7 +413,7 @@ function drawFX(dt) {
     box(Math.round(p.x + (X0 + p.ox - p.x) * e), Math.round(p.y + (Y0 + p.oy - p.y) * e), 2, 2, p.c);
   }
   cx.globalAlpha = 1;
-  const mathFont = '12px "Press Start 2P", monospace';
+  const mathFont = '600 19px Literata, Georgia, serif';
   cx.save(); cx.font = mathFont; cx.textAlign = 'center'; cx.textBaseline = 'middle';
   const tw = Math.min(VW - 24, Math.max(130, Math.round(cx.measureText(f.text).width + 38)));
   if (t > .55 && t < 2.1) {
@@ -911,6 +962,7 @@ const ballSprite = pixelSprite([
   'dPPmmmPmmssodd', '.dmmmmmmsssod.', '.dsmmmsssoood.', '..dsssoooood..',
   '...ddoooddd...', '.....dddd.....'
 ], { d: '#323633', L: '#cdd0be', P: '#a3aa9d', m: '#828d82', s: '#626f69', o: '#46544f' });
+G.sprites = { ball: ballSprite, sack: sackSprite };   // те же спрайты рисуют картинки к вопросам
 G.drawAcademySand = (tx, ty) => {
   const x = tx * T, y = ty * T;
   box(x, y + 2, T, 12, '#9b805d'); box(x, y + 3, T, 10, '#b79a70');
@@ -1062,8 +1114,8 @@ G.drawPlayer = () => {
   }
   cx.save(); if (sc < 1) { cx.globalAlpha = Math.max(0, sc); cx.translate(x, y); cx.scale(sc, sc); cx.translate(-x, -y); }
   if (P.face < 0) { cx.translate(x * 2, 0); cx.scale(-1, 1); }
-  cx.drawImage(G.HERO[fr], x - 6, y - 13); cx.restore();
-  if (G.room.carryDraw) G.room.carryDraw(G.R, x, y - 13);
+  cx.drawImage(G.HERO_BIG[fr], x - 7, y - 16); cx.restore();
+  if (G.room.carryDraw) G.room.carryDraw(G.R, x, y - 16);
 };
 
 /* ---------- цели для кнопки E ---------- */
@@ -1262,9 +1314,23 @@ G.render = () => {
   prompt();
   drawBanner(dt);
   drawFX(G.rdt || dt);
-  if (G.fadeA > 0) { cx.fillStyle = `rgba(5,2,10,${G.fadeA})`; cx.fillRect(-G.OX, -G.OY, G.CW, G.CH); }
+  if (G.pageX != null) drawPage(G.pageX);
+  else if (G.fadeA > 0) { cx.fillStyle = `rgba(5,2,10,${G.fadeA})`; cx.fillRect(-G.OX, -G.OY, G.CW, G.CH); }
   cx.setTransform(1, 0, 0, 1, 0, 0);
 };
+// Перелистывание: лист бумаги с линовкой, загнутый край и тень. pos: 1 — лист за правым краем, 0 — накрыл экран, −1 — ушёл влево.
+function drawPage(pos) {
+  if (RM) { cx.fillStyle = `rgba(5,2,10,${G.fadeA})`; cx.fillRect(-G.OX, -G.OY, G.CW, G.CH); return; }
+  const top = -G.OY, H = G.CH, W = G.CW, L = Math.round(-G.OX + Math.max(0, pos) * W), R = Math.round(-G.OX + W + Math.min(0, pos) * W);
+  if (R <= L) return;
+  const curl = Math.round(10 * Math.sin(Math.PI * Math.abs(pos)));
+  cx.fillStyle = 'rgba(20,14,10,.35)'; cx.fillRect(L - 5 - curl, top, 5 + curl, H); cx.fillRect(R, top, 5, H);
+  cx.fillStyle = '#ead8b6'; cx.fillRect(L, top, R - L, H);
+  cx.fillStyle = '#d6bf98'; for (let y = top + 18; y < top + H; y += 11) cx.fillRect(L + 4, y, R - L - 8, 1);
+  cx.fillStyle = 'rgba(156,83,80,.45)'; if (L + 28 < R) cx.fillRect(L + 28, top, 1, H);
+  cx.fillStyle = '#c4a47a'; cx.fillRect(L, top, 2, H);
+  if (curl > 1) { cx.fillStyle = '#f6ead2'; cx.fillRect(L, top, curl, H); cx.fillStyle = '#cdb08a'; cx.fillRect(L + curl, top, 1, H); }
+}
 
 /* ---------- окна, диалоги, подсказки ---------- */
 const md = $('modal');
@@ -1275,7 +1341,7 @@ function showLine() {
   const [w, s] = G.ui.lines[G.ui.i];
   md.className = 'on dlg';
   md.innerHTML = '<div class="box"><span class="next">E — дальше</span><div class="who"></div><p class="say"></p></div>';
-  md.querySelector('.who').textContent = w; md.querySelector('.say').textContent = s; G.sfx.blip();
+  md.querySelector('.who').textContent = w; md.querySelector('.say').textContent = s; G.faceBox(md.querySelector('.box'), w, s); G.sfx.blip();
 }
 G.uiNext = () => {
   const u = G.ui; if (!u) return;
@@ -1320,7 +1386,7 @@ G.panel = (render, pick) => {
   draw();
 };
 let tt = 0;
-G.toast = (s, sec) => { const t = $('toast'); t.textContent = s; t.classList.add('on'); tt = sec || 3.2; };
+G.toast = (s, sec, mood) => { const t = $('toast'); t.textContent = s; const f = !!mood || /Учебник:/.test(s); t.classList.toggle('has-face', f); if (f) G.face(t, mood || G.moodOf(s)); t.classList.add('on'); tt = sec || 3.2; };
 G.tickToast = dt => { if (tt > 0) { tt -= dt; if (tt <= 0) $('toast').classList.remove('on'); } };
 /* ---------- быстрые настройки опыта: room.quick(R) → [{ v: 'текст', step(d) | null }] ---------- */
 // Меняются прямо в комнате (Z −, X +, C — следующая), учебник открывать не нужно.

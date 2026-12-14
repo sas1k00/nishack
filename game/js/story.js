@@ -494,8 +494,8 @@ const SC = [
 const md = G.$('modal');
 let S = null;
 G.story = {
-  play(done) {
-    S = { i: 0, t: 0, n: 0, shown: -1, done };
+  play(done, scenes) {
+    S = { i: 0, t: 0, n: 0, shown: -1, done, sc: scenes || SC };
     G.S.phase = 'cut'; G.playing = false; G.ui = { t: 'cut' }; G.music.play('story'); document.body.classList.add('incut');
     md.className = 'on dlg';
     md.innerHTML = '<div class="box cut"><button class="skip" id="skipCut">Пропустить &gt;&gt;</button><div class="who"></div><p class="say"></p><span class="next">E — дальше</span></div>';
@@ -504,28 +504,37 @@ G.story = {
   },
   next() {
     if (!S) return;
-    const full = SC[S.i].text.length;
+    const full = S.sc[S.i].text.length;
     if (S.n < full) { S.n = full; return; }
-    if (S.i >= SC.length - 1) return G.story.end();
-    S.i++; S.t = 0; S.n = 0; if (!SC[S.i].cue) G.sfx.page(); show();
+    if (S.i >= S.sc.length - 1) return G.story.end();
+    S.i++; S.t = 0; S.n = 0; if (!S.sc[S.i].cue) G.sfx.page(); show();
   },
   end() { if (!S) return; const d = S.done; S = null; G.closeUI(); document.body.classList.remove('incut'); d && d(); },
   frame(dt) {
     if (!S) return;
-    S.t += dt; S.n = Math.min(SC[S.i].text.length, S.n + dt * 42);
+    S.t += dt; S.n = Math.min(S.sc[S.i].text.length, S.n + dt * 42);
     cx.setTransform(1, 0, 0, 1, 0, 0); cx.fillStyle = '#211f1b'; cx.fillRect(0, 0, G.CW, G.CH);
     cx.translate(G.OX, G.OY); cx.save(); cx.beginPath(); cx.rect(0, 0, VW, VH); cx.clip();
-    SC[S.i].draw(S.t);
+    S.sc[S.i].draw(S.t);
     const f = Math.max(0, 1 - S.t * 3); if (f) { cx.fillStyle = `rgba(33,31,27,${f})`; cx.fillRect(0, 0, VW, VH); }
     cx.restore(); cx.setTransform(1, 0, 0, 1, 0, 0);
-    const n = S.n | 0; if (n !== S.shown) { S.shown = n; const say = md.querySelector('.say'); if (say) say.textContent = SC[S.i].text.slice(0, n); }
+    const n = S.n | 0; if (n !== S.shown) { S.shown = n; const say = md.querySelector('.say'); if (say) say.textContent = S.sc[S.i].text.slice(0, n); }
   }
 };
+// Концовка: законы вернулись, учебник отпускает героя домой — та же комната, что во вступлении. Можно пропустить.
+G.story.ending = [
+  { who: 'Учебник', text: 'Все законы снова на своих страницах, и мир больше не рассыпается. Спасибо! Обещал отпустить — отпускаю.', mood: 'joy', draw: t => dungeon(t, true) },
+  { who: '', text: 'Страницы шелестят, свет вспыхивает… и ты снова за своим столом. На часах всё те же 23:00.', draw: t => bedroom(t, false, true), cue: 'transform' },
+  { who: 'Ты', text: '«Песок на льду, рычаг, магнит на холодильнике, ток в лампе… Вот где это пригодится». Осталась последняя проверка — вопросы на те же темы, что и в начале.', draw: t => bedroom(t, false) }
+];
+
 function show() {
-  const sc = SC[S.i];
+  const sc = S.sc[S.i];
   // The last three scenes take place in the academy.
-  md.classList.toggle('academy-arrival', S.i >= SC.length - 3);
+  md.classList.toggle('academy-arrival', S.sc === SC && S.i >= SC.length - 3);
   md.querySelector('.who').textContent = sc.who;
+  const box = md.querySelector('.box'), old = box.querySelector('.face'); if (old) old.remove(); box.classList.remove('has-face');
+  G.faceBox(box, sc.who, sc.text, sc.mood);
   md.querySelector('.say').textContent = '';
   S.shown = -1;
   if (sc.music) G.music.play(sc.music);
