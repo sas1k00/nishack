@@ -15,7 +15,7 @@ G.loadRoom = i => {
   const steps = G.room.scene ? G.room.scene(G.R) : null, before = steps && steps.filter(st => !st.post), after = steps ? steps.filter(st => st.post) : [];
   const intro = steps ? cb => G.playScene(before, cb) : cb => G.dialog(G.room.intro, cb);
   const demo = cb => after.length ? G.playScene(after, cb) : cb();
-  intro(() => askGuess(() => demo(() => { G.playing = true; const tb = matchMedia('(pointer:coarse)').matches ? 'Кнопка «Учебник»' : 'Учебник (Tab)', run = matchMedia('(pointer:coarse)').matches ? 'кнопка «Запуск»' : 'R'; const tip = G.room.tip && !matchMedia('(pointer:coarse)').matches ? G.room.tip : G.room.quick ? (matchMedia('(pointer:coarse)').matches ? 'Кнопки − и + внизу меняют настройку, ▸ — следующая' : 'Z / X — меняй настройку, C — следующая, R — запуск') : G.room.run ? 'Запуск опыта — ' + run : i === 0 ? (matchMedia('(pointer:coarse)').matches ? 'Джойстик слева, до упора — бег. Нажми на предмет, чтобы взять или поставить' : tb + ': задание и страницы') : ''; if (tip) G.toast(tip, i === 0 ? 6 : 4); G.refresh(); })));
+  intro(() => askGuess(() => demo(() => { G.playing = true; const tb = matchMedia('(pointer:coarse)').matches ? 'Кнопка «Учебник»' : 'Учебник (Tab)', run = matchMedia('(pointer:coarse)').matches ? 'кнопка «Запуск»' : 'R'; const tip = G.room.tip && !matchMedia('(pointer:coarse)').matches ? G.room.tip : G.room.quick ? (matchMedia('(pointer:coarse)').matches ? 'Кнопки − и + внизу меняют настройку' + (G.room.law && G.room.law !== 'ohm' ? '' : ', ▸ — следующая') : 'Z / X — меньше / больше' + (G.room.law && G.room.law !== 'ohm' ? '' : G.room.law ? '. У ручки она выбирается сама, издалека — C' : ', C — следующая настройка') + (G.room.run ? ', R — запуск' : '')) : G.room.run ? 'Запуск опыта — ' + run : i === 0 ? (matchMedia('(pointer:coarse)').matches ? 'Джойстик слева, до упора — бег. Нажми на предмет, чтобы взять или поставить' : tb + ': задание и страницы') : ''; if (tip) G.toast(tip, i === 0 ? 6 : 4); if (G.S.jury || i === 0) G.keyCard(); G.refresh(); })));
 };
 
 // Догадка в начале комнаты: room.guess = { q, opts, r, why }. Ничего не блокирует, ответ раскрывается на странице учебника.
@@ -183,12 +183,12 @@ function title() {
           <span class="key-cluster"><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></span>
         </dt><dd>Движение</dd>
         <dt><kbd>Shift</kbd> / <kbd>Space</kbd></dt><dd>Бег / прыжок в комнате гравитации</dd>
-        <dt><kbd>E</kbd> / <kbd>F</kbd></dt><dd>Взять / положить или использовать</dd>
-        <dt><kbd>R</kbd></dt><dd>Запустить опыт</dd>
-        <dt><kbd>Z</kbd> <kbd>X</kbd> / <kbd>C</kbd></dt><dd>Изменить / выбрать настройку</dd>
+        <dt><kbd>E</kbd></dt><dd>Действие: взять, положить, включить</dd>
+        <dt><kbd>Z</kbd> <kbd>X</kbd></dt><dd>Меньше / больше (на экзамене <kbd>C</kbd> — следующая настройка)</dd>
+        <dt><kbd>R</kbd></dt><dd>Запуск опыта / заново</dd>
         <dt><kbd>Tab</kbd> / <kbd>M</kbd></dt><dd>Учебник / музыка</dd>
       </dl>
-      <p>На сенсорном экране используй джойстик и кнопки на экране.</p>
+      <p>Мышью можно нажать на предмет, кнопки − / + и «Запуск» внизу. На сенсорном экране — джойстик и кнопки.</p>
       <form method="dialog"><button type="submit" class="front-button"><span aria-hidden="true">←</span> Назад</button></form>
     </dialog>
   </section>`);

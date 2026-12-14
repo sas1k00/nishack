@@ -55,6 +55,13 @@ kbd{font:15px/1.4 var(--px);padding:2px 4px;border:1px solid var(--line);color:v
 #toast.on{opacity:1}
 #toast.up{bottom:auto!important;top:96px}
 .quick.ghost{opacity:.28;transition:opacity .2s}
+.runbtn{pointer-events:auto;min-height:34px;padding:0 10px;white-space:nowrap}
+.runbtn kbd{margin-left:4px}
+.runbtn[hidden],.incut .runbtn,.incine .runbtn,.modal-on .runbtn{display:none!important}
+.keycard{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:6;display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;max-width:calc(100% - 40px);padding:8px 14px;background:var(--glass);border:1px solid var(--line);box-shadow:0 2px var(--edge);color:var(--paper,#f2e6cc);pointer-events:none;transition:opacity .4s}
+.keycard b{font-weight:400;margin-right:6px}
+.keycard.off{opacity:0}
+.keycard[hidden],.incut .keycard,.incine .keycard,.modal-on .keycard{display:none!important}
 
 /* Shared controls and panel surfaces. */
 button{
@@ -229,12 +236,12 @@ table.res th{color:#68472e;font-weight:650}
 .pad button.on{opacity:.95}
 .pad .a{right:8px;bottom:10px;width:66px;height:66px;background:#704a36}
 .pad .p{right:8px;bottom:84px;width:66px;height:66px;font-size:7px;background:#806137}
-.pad .f{right:8px;bottom:158px;width:66px;height:38px;border-radius:19px;font-size:8px;opacity:.9;background:#565840}
+.pad .f{right:8px;bottom:84px;width:66px;height:38px;border-radius:19px;font-size:8px;opacity:.9;background:#565840}
 .stick{position:absolute;left:22px;bottom:22px;width:110px;height:110px;border-radius:50%;background:rgba(35,27,21,.4);border:2px solid #a88a65;opacity:.55}
 .stick.act{opacity:1;bottom:auto}
 .stick .knob{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px 0 0 -25px;border-radius:50%;background:#bb996c;box-shadow:inset -3px -3px 0 #71573c}
 #g{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
-@media (pointer:coarse){.pad{display:block}.goalbar{pointer-events:none;opacity:.9}.hudbot{bottom:170px}.hudbot .k,.tools .kb{display:none}#toast{bottom:220px}#modal.dlg .box{margin-bottom:0}}
+@media (pointer:coarse){.runbtn{display:none!important}.pad{display:block}.goalbar{pointer-events:none;opacity:.9}.hudbot{bottom:170px}.hudbot .k,.tools .kb{display:none}#toast{bottom:220px}#modal.dlg .box{margin-bottom:0}}
 @media (pointer:coarse) and (orientation:landscape){.hudbot{bottom:10px;left:150px;right:90px;justify-content:center}#toast{bottom:120px}}
 @media (pointer:coarse){.quick{bottom:210px}.quick .kk{display:none}.hasq #toast{bottom:264px}}
 @media (pointer:coarse) and (orientation:landscape){.quick{bottom:52px;max-width:calc(100% - 250px)}.hasq #toast{bottom:120px}}
@@ -528,7 +535,7 @@ b,strong{font-weight:700}
 /* Regular, 18 px */
 .box,.book,.say,#modal.dlg .say,#toast,.goalbar,.hudbot>span:not(:empty),.quick,.tag,kbd,.next,.note,.box .note,.simple,.scroll-copy,
 .answer-options button,.edu-question,.variables,.bars,.book #goal,.bhead .collection-text,table.res,.result-totals dt,.result-totals dd,
-.score-entry>span,.score-entry small,.box .score-change,.rot,.chapter-context,.chapter-intro,.chapter-number,.chapter-topic,
+.score-entry>span,.score-entry small,.keycard,.box .score-change,.rot,.chapter-context,.chapter-intro,.chapter-number,.chapter-topic,
 .front-help p,.front-help dl,.front-help kbd,body:has(> #modal.academy-front)>#toast,.edu-kicker,.page-number,.chapter-index,.newp,#bookBtn .dot{
   font-family:var(--px);font-size:18px;font-weight:400;letter-spacing:0;line-height:1.5}
 kbd,.front-help kbd,.newp,#bookBtn .dot{line-height:1}
@@ -552,10 +559,10 @@ button,.quick button,.who,#modal.dlg .scene-chapter,.goalbar b,.goal-index,.chap
 @media (max-width:700px){
   .front-actions .front-button,.chapter-header h1,.controls-heading h2{font-size:18px}
   .front-title .title-subtitle{font-size:18px}
-  .goalbar,.goalbar b,.goal-index,#toast,.hudbot>span:not(:empty),.quick,.quick button,.tag,.next,.skip,
+  .goalbar,.goalbar b,.goal-index,#toast,.hudbot>span:not(:empty),.quick,.quick button,.tag,.next,.skip,.keycard,.runbtn,
   .chapter-context,.chapter-intro,.chapter-number,.chapter-topic,.front-help p,.front-help dl,.front-help kbd,.rot{font-size:15px}
 }
-.pad button{font:700 15px/1.3 var(--px)}.pad .p,.pad .f{font-size:12px}
+.pad button{font:700 15px/1.3 var(--px)}.pad .a{font-size:12px}.pad .p,.pad .f{font-size:12px}
 /* межстрочный интервал в целых пикселях — строки не размываются; ответы и вопросы чуть плотнее */
 .answer-options button,.edu-question{line-height:24px}
 @media (max-height:820px){.box,.box p,.edu-question,.answer-options button{line-height:24px}}
@@ -592,7 +599,8 @@ button,.quick button,.who,#modal.dlg .scene-chapter,.goalbar b,.goal-index,.chap
   </div>
 </div>
 <div id="quick" class="quick" hidden></div>
-<div class="hudbot"><span id="hint"></span><span id="inv"></span><span class="k" id="keys"><kbd>Shift</kbd> бег · <kbd>E</kbd> взять · <kbd>F</kbd> положить · <kbd>R</kbd> запуск · <kbd>Tab</kbd> учебник · <kbd>M</kbd> музыка</span></div>
+<div class="hudbot"><span id="hint"></span><span id="inv"></span><span class="k" id="keys"></span><button type="button" id="runBtn" class="runbtn" hidden></button></div>
+<div id="keycard" class="keycard" hidden aria-hidden="true"></div>
 <div id="toast" role="status"></div>
 <p class="rot">Поверни телефон горизонтально — так поле больше</p>
 <div id="modal"></div>
@@ -600,7 +608,6 @@ button,.quick button,.who,#modal.dlg .scene-chapter,.goalbar b,.goal-index,.chap
 <div class="pad">
   <div class="stick" id="stick"><div class="knob"></div></div>
   <button class="a" data-k="act">E<br>взять</button>
-  <button class="p" data-k="put">F<br>положить</button>
   <button class="f" data-k="sim">Запуск</button>
 </div>
 
@@ -625,11 +632,11 @@ button,.quick button,.who,#modal.dlg .scene-chapter,.goalbar b,.goal-index,.chap
     <summary>Как играть</summary>
     <ul>
       <li>В каждой комнате закрыта дверь. Найди предметы, расставь их и открой дверь.</li>
-      <li><b>WASD</b> — идти, <b>Shift</b> — бег, <b>E</b> — взять, вынуть или открыть, <b>F</b> — положить или поставить. Можно просто нажать на предмет: герой сам подойдёт к нему.</li>
+      <li><b>WASD</b> — идти, <b>Shift</b> — бег, <b>E</b> — действие: взять, положить, включить. Можно просто нажать на предмет мышью: герой сам подойдёт к нему.</li>
       <li>На телефоне: джойстик слева (до упора — бег), нажатие на предмет — взять или поставить.</li>
       <li>В начале комнаты — короткая сценка и вопрос «Как думаешь?». Esc — пропустить сценку.</li>
-      <li>Опыт запускается кнопкой <b>R</b> сколько угодно раз, R во время опыта — начать заново.</li>
-      <li><b>Z</b> и <b>X</b> — меньше и больше, <b>C</b> — следующая настройка (панель внизу экрана).</li>
+      <li><b>R</b> — запуск опыта сколько угодно раз, R во время опыта — начать заново. То же — кнопка «Запуск» внизу справа.</li>
+      <li><b>Z</b> и <b>X</b> — меньше и больше (или кнопки − и + внизу). В мастерской выбирается ручка, у которой стоишь. <b>C</b> — следующая настройка (издалека и на экзамене).</li>
       <li><b>Tab</b> — открыть или закрыть учебник, <b>Esc</b> — закрыть, <b>M</b> — музыка.</li>
     </ul>
   </details>
