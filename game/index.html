@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Параграф. Подземелье законов</title>
 <meta name="claude:search" content="Пиксельная игра-головоломка с видом сверху: герой в красном капюшоне проходит комнаты фиолетового подземелья внутри учебника физики. В каждой комнате закон — рычаг, трение, магнит, закон Ома — открывается через квест и эксперимент, а учебник справа записывает страницу и даёт новый инструмент. Похоже на Soul Knight и Zelda, но вместо боя — физика.">
+<link rel="preload" href="assets/menu-background.webp" as="image" type="image/webp">
 <link rel="stylesheet" href="assets/fonts/fonts.css">
 <style>
 :root{
@@ -332,7 +333,7 @@ body:has(> #modal.academy-front)>#toast{
   transform:translate(calc(-1 * var(--scene-position)),-50%)
 }
 .front-world::before{
-  content:"";position:absolute;inset:0;background:url("assets/menu-background.png") center / 100% 100% no-repeat;
+  content:"";position:absolute;inset:0;background:url("assets/menu-background.webp") center / 100% 100% no-repeat;
   image-rendering:crisp-edges;image-rendering:pixelated;filter:saturate(.92)
 }
 .scene-glow,.scene-mote,.scene-star{position:absolute;display:block;pointer-events:none}
