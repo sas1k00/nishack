@@ -1353,7 +1353,20 @@ let lastHint = '', lastInv = '', lastTags = '';
 let lastStage, lastRoom;
 const keysEl = document.getElementById('keys'), KEYS0 = keysEl ? keysEl.innerHTML : '';
 const padA = document.querySelector('.pad .a'), padP = document.querySelector('.pad .p'), padF = document.querySelector('.pad .f');
+// подсказка и полоска настройки не закрывают героя: подсказка уезжает наверх, полоска становится прозрачной
+let toastDown = null;
+function keepHeroVisible() {
+  const t = $('toast'), q = $('quick');
+  if (!G.P || G.S.phase !== 'play' || !cv) { t.classList.remove('up'); q.classList.remove('ghost'); return; }
+  const c = cv.getBoundingClientRect(), kx = c.width / G.CW, ky = c.height / G.CH;
+  const hx = c.left + (G.P.x + G.OX) * kx, top = c.top + (G.P.y - 26 + G.OY) * ky, bot = c.top + (G.P.y + 3 + G.OY) * ky, hw = 9 * kx;
+  const hits = r => r && r.width > 0 && hx + hw > r.left && hx - hw < r.right && bot > r.top - 6 && top < r.bottom + 6;
+  if (!t.classList.contains('up') && t.classList.contains('on')) toastDown = t.getBoundingClientRect();
+  t.classList.toggle('up', hits(toastDown));
+  q.classList.toggle('ghost', !q.hidden && hits(q.getBoundingClientRect()));
+}
 G.hud = () => {
+  keepHeroVisible();
   document.body.classList.toggle('academy-room', warmRoom() && G.S.phase === 'play');
   const fl = G.room && (G.room.padF || (G.room.side ? 'Прыжок' : G.room.objs ? 'Сброс' : 'Запуск'));
   if (G.R && G.R.stage !== undefined && G.R.stage !== lastStage) { const fresh = lastStage !== undefined && lastRoom === G.R; lastStage = G.R.stage; lastRoom = G.R; if (fresh && G.refresh) G.refresh(); }

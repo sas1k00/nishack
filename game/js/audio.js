@@ -28,6 +28,8 @@ const decoded = new Map(), pending = new Map(), layers = new Map(), tails = new 
 const shortVoices = new Set();
 
 async function decode(file) {
+  const packed = G.SFX_DATA && G.SFX_DATA[file];
+  if (packed) { const bin = atob(packed), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); return ac.decodeAudioData(bytes.buffer); }
   const response = await fetch(new URL(file, assets));
   if (!response.ok) throw new Error(file + ' · ' + response.status);
   return ac.decodeAudioData(await response.arrayBuffer());

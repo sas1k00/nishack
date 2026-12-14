@@ -197,36 +197,116 @@ $('ctl').addEventListener('input', e => {
 
 /* ---------- вопросы до и после ---------- */
 const NO = 'Не знаю';
-// Картинки к вопросам: маленькие SVG-схемы
-const sv = (body, h) => `<svg class="qimg" viewBox="0 0 320 ${h || 110}" role="img" aria-hidden="true" font-family="'Press Start 2P',monospace" font-size="9">${body}</svg>`;
-const tx = (x, y, s, c, a) => `<text x="${x}" y="${y}" fill="${c || '#f0e5cf'}" text-anchor="${a || 'middle'}">${s}</text>`;
-const leverImg = (lm, rm) => {
-  let b = `<rect x="30" y="60" width="260" height="8" fill="#c89a62" stroke="#2c241c"/><polygon points="160,68 146,96 174,96" fill="#cfd3dc" stroke="#2c241c"/>`;
-  for (let d = 1; d <= 4; d++) b += `<line x1="${160 - d * 30}" y1="68" x2="${160 - d * 30}" y2="74" stroke="#f0e5cf"/>${tx(160 - d * 30, 86, d)}<line x1="${160 + d * 30}" y1="68" x2="${160 + d * 30}" y2="74" stroke="#f0e5cf"/>${tx(160 + d * 30, 86, d)}`;
-  b += `<rect x="106" y="30" width="48" height="30" fill="#d9b98c" stroke="#2c241c"/>${tx(130, 50, lm + ' кг', '#2c241c')}`;
-  b += `<rect x="206" y="6" width="48" height="24" fill="#5b6170" stroke="#2c241c"/>${tx(230, 22, rm + ' кг', '#edbd79')}<text x="230" y="48" fill="#edbd79" text-anchor="middle" font-size="14">?</text><path d="M230 32 v12" stroke="#edbd79" stroke-dasharray="2 2"/>`;
-  return sv(b, 100);
+// Картинки к вопросам: рисунки в стиле учебника — бумага, чернила, подписи обычным шрифтом
+let svN = 0;
+const INK = '#3b2a1d', ACC = '#c8642c', NC = '#c4453a', SC = '#3d6f9e';
+const sv = (body, h, defs) => `<svg class="qimg" viewBox="0 0 360 ${h}" role="img" aria-hidden="true" font-family="Literata,Georgia,serif" font-size="13" fill="${INK}"><defs>${defs || ''}<marker id="ar${svN}" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="6" orient="auto"><path d="M0 0 L12 6 L0 12z" fill="${ACC}"/></marker></defs>${body}</svg>`;
+const tx = (x, y, s, o = {}) => `<text x="${x}" y="${y}" text-anchor="${o.a || 'middle'}" fill="${o.c || INK}"${o.b ? ' font-weight="700"' : ''}${o.s ? ` font-size="${o.s}"` : ''}${o.i ? ' font-style="italic"' : ''}>${s}</text>`;
+const arrow = (x1, y1, x2, y2, w = 2.5) => `<path d="M${x1} ${y1} L${x2} ${y2}" stroke="${ACC}" stroke-width="${w}" marker-end="url(#ar${svN})"/>`;
+const ball = (x, y) => `<circle cx="${x}" cy="${y}" r="9" fill="url(#bl${svN})" stroke="${INK}"/>`;
+const crate = (x, y) => `<rect x="${x - 11}" y="${y - 10}" width="22" height="19" fill="#c08a52" stroke="${INK}"/><path d="M${x - 11} ${y - 1} h22 M${x - 6} ${y - 10} v19 M${x + 5} ${y - 10} v19" stroke="#8a5a2e"/>`;
+// дорожки: лёд блестит, песок в крапинку, камень в трещинах
+const SURF = {
+  'лёд': n => `<rect x="70" y="0" width="275" height="14" fill="#d6ecf6" stroke="#7fb2cf"/><path d="M90 3 l10 8 M150 3 l10 8 M210 3 l10 8 M270 3 l10 8 M95 3 l4 4 M215 3 l4 4" stroke="#fff" stroke-width="2"/>`,
+  'песок': n => `<rect x="70" y="0" width="275" height="14" fill="#e3c482" stroke="#b8924d"/><rect x="70" y="0" width="275" height="14" fill="url(#sd${n})"/>`,
+  'камень': n => `<rect x="70" y="0" width="275" height="14" fill="#b9ae9d" stroke="#857a6a"/><path d="M110 0 l6 7 l-4 7 M190 0 l-5 6 l7 8 M260 0 l5 9 M300 14 l4 -8" stroke="#857a6a" fill="none"/>`
 };
-const lanes = (rows, ball) => sv(rows.map(([y, c, n, len], i) => `<rect x="20" y="${y}" width="280" height="20" fill="${c}"/>${tx(296, y - 4, n, '#f0e5cf', 'end')}${ball ? `<circle cx="36" cy="${y - 6}" r="6" fill="#9a9b93" stroke="#2c241c"/>` : `<rect x="28" y="${y - 10}" width="16" height="12" fill="#a0703f" stroke="#2c241c"/>`}<path d="M48 ${y - 4} h${len}" stroke="#edbd79" stroke-width="2" marker-end="url(#ar)"/>`).join('') + `<defs><marker id="ar" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6z" fill="#edbd79"/></marker></defs>`, rows.at(-1)[0] + 25);
-const jumpPair = (a, b) => sv([a, b].map(([n, g, c], i) => { const x = 10 + i * 160; return `<rect x="${x}" y="8" width="140" height="94" fill="#322b24" stroke="#8c7458"/><rect x="${x}" y="84" width="140" height="18" fill="${c}"/><rect x="${x + 14}" y="70" width="8" height="14" fill="#9c5350"/><path d="M${x + 22} 76 q 40 -50 80 0" fill="none" stroke="#edbd79" stroke-dasharray="3 3"/>${tx(x + 100, 40, '?', '#edbd79')}${tx(x + 70, 22, n)}${tx(x + 70, 98, 'g = ' + g, '#2c241c')}`; }).join(''), 110);
-const circuit = (u, r) => sv(`<rect x="40" y="20" width="240" height="70" fill="none" stroke="#edbd79" stroke-width="3"/><rect x="28" y="40" width="24" height="30" fill="#2b2b33" stroke="#2c241c"/>${tx(76, 60, u + ' В', '#edbd79')}<rect x="140" y="12" width="40" height="16" fill="#3b2f28" stroke="#2c241c"/>${tx(160, 44, r + ' Ом')}<circle cx="280" cy="55" r="16" fill="#efe6d0" stroke="#2c241c"/>${tx(280, 60, 'A', '#2c241c')}${tx(250, 60, '?', '#edbd79')}`, 105);
-const magnets = (l, r, iron) => sv(iron
-  ? `<rect x="40" y="40" width="40" height="30" fill="#9c5350"/><rect x="80" y="40" width="40" height="30" fill="#527487"/>${tx(60, 60, 'N', '#fff')}${tx(100, 60, 'S', '#fff')}<rect x="190" y="50" width="90" height="10" fill="#9aa3b8" stroke="#2c241c"/><polygon points="280,50 296,55 280,60" fill="#9aa3b8"/>${tx(235, 40, 'гвоздь')}${tx(155, 60, '?', '#edbd79')}`
-  : `<rect x="30" y="40" width="40" height="30" fill="${l[0] === 'N' ? '#9c5350' : '#527487'}"/><rect x="70" y="40" width="40" height="30" fill="${l[1] === 'N' ? '#9c5350' : '#527487'}"/>${tx(50, 60, l[0], '#fff')}${tx(90, 60, l[1], '#fff')}<rect x="210" y="40" width="40" height="30" fill="${r[0] === 'N' ? '#9c5350' : '#527487'}"/><rect x="250" y="40" width="40" height="30" fill="${r[1] === 'N' ? '#9c5350' : '#527487'}"/>${tx(230, 60, r[0], '#fff')}${tx(270, 60, r[1], '#fff')}${tx(160, 60, '?', '#edbd79')}`, 100);
-const orbitImg = () => sv(`<circle cx="160" cy="60" r="28" fill="#6991a9"/><circle cx="160" cy="60" r="48" fill="none" stroke="#edbd79" stroke-dasharray="3 3"/><rect x="205" y="54" width="8" height="8" fill="#fff"/><path d="M209 50 v-22" stroke="#e4a389" stroke-width="2"/>${tx(250, 30, 'скорость ↓', '#e4a389')}${tx(160, 64, 'Земля', '#fff')}`, 115);
-const planets = () => sv(`<circle cx="90" cy="58" r="36" fill="#6991a9"/><circle cx="90" cy="58" r="46" fill="none" stroke="#edbd79" stroke-dasharray="3 3"/>${tx(90, 62, 'Земля', '#fff')}${tx(90, 116, 'g = 9,8')}<circle cx="240" cy="58" r="16" fill="#c7ccd8"/><circle cx="240" cy="58" r="26" fill="none" stroke="#edbd79" stroke-dasharray="3 3"/>${tx(240, 100, 'Луна')}${tx(240, 116, 'g = 1,6')}`, 122);
+const lanes = (rows, isBall) => {
+  const n = ++svN, h = 34 + rows.length * 50;
+  let b = tx(180, 18, isBall ? 'одинаковая скорость v' : 'одинаковый толчок F', { i: 1, c: '#6b5440' });
+  rows.forEach((k, i) => {
+    const y = 48 + i * 50;
+    b += `<g transform="translate(0 ${y})">${SURF[k](n)}</g>${tx(58, y + 11, k, { a: 'end', b: 1 })}`;
+    for (let d = 1; d <= 9; d++) b += `<path d="M${70 + d * 27.5} ${y + 14} v4" stroke="#a08566"/>`;
+    b += (isBall ? ball(88, y - 9) : crate(88, y - 9)) + arrow(102, y - 9, 150, y - 9) + tx(126, y - 15, isBall ? 'v' : 'F', { i: 1, c: ACC, b: 1 });
+  });
+  return sv(b, h, `<pattern id="sd${n}" width="7" height="5" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r=".9" fill="#a57c38"/><circle cx="5" cy="3.8" r=".7" fill="#fff6dc"/></pattern><radialGradient id="bl${n}" cx=".35" cy=".35"><stop offset="0" stop-color="#f4f1ea"/><stop offset="1" stop-color="#8c8a84"/></radialGradient>`);
+};
+// прыжок на двух планетах: одинаковый толчок, разная g, место приземления — вопрос
+const PLAN = {
+  'Земля': ['#cfe6f2', '#7fb069', '#4f8a43', INK], 'Луна': ['#262c3d', '#c9ccd3', '#9a9ea8', '#f3eee2'],
+  'Марс': ['#f2d3b5', '#c8643c', '#9c4526', INK], 'Юпитер': ['#efe0bf', '#c9a26a', '#9b7442', INK]
+};
+const jumpPair = (a, b) => {
+  const n = ++svN;
+  const one = ([name, g], i) => {
+    const x = 8 + i * 176, [sky, gr, gr2, tc] = PLAN[name];
+    let p = `<rect x="${x}" y="8" width="168" height="124" rx="4" fill="${sky}" stroke="#8a6a48"/>`;
+    if (name === 'Луна') p += [[30, 24], [70, 40], [120, 22], [150, 50], [96, 18]].map(([dx, dy]) => `<circle cx="${x + dx}" cy="${dy}" r="1.2" fill="#fff"/>`).join('');
+    p += `<rect x="${x}" y="104" width="168" height="28" fill="${gr}"/><path d="M${x} 104 h168" stroke="${gr2}" stroke-width="2"/>`;
+    if (name === 'Луна') p += `<ellipse cx="${x + 120}" cy="116" rx="12" ry="3" fill="${gr2}"/><ellipse cx="${x + 60}" cy="124" rx="7" ry="2" fill="${gr2}"/>`;
+    // человечек присел перед прыжком
+    const fx = x + 26;
+    const fc = tc === INK ? INK : '#f3eee2';
+    p += `<circle cx="${fx}" cy="80" r="6" fill="#f0c9a0" stroke="${fc}"/><path d="M${fx} 86 v10 l-6 8 M${fx} 96 l7 8 M${fx} 89 l-7 5 M${fx} 89 l8 -3" stroke="${fc}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
+    p += arrow(fx + 10, 78, fx + 36, 54) + tx(fx + 46, 66, 'толчок', { a: 'start', c: tc === INK ? ACC : '#ffb487', s: 11 });
+    p += tx(x + 128, 96, '?', { s: 26, b: 1, c: tc === INK ? ACC : '#ffb487' });
+    p += tx(x + 10, 28, name, { a: 'start', b: 1, c: tc }) + `<rect x="${x + 96}" y="15" width="66" height="20" rx="3" fill="#fbf4e4" stroke="#8a6a48"/>` + tx(x + 129, 30, 'g = ' + g, { s: 12, b: 1 });
+    return p;
+  };
+  return sv(one(a, 0) + one(b, 1), 140);
+};
+// рычаг: груз слева, гиря справа — куда поставить?
+const leverImg = (lm, rm) => {
+  ++svN;
+  let b = `<path d="M20 132 h320" stroke="#a08566"/><polygon points="180,86 164,130 196,130" fill="#d8d2c4" stroke="${INK}"/><rect x="34" y="76" width="292" height="10" rx="2" fill="#c89a62" stroke="${INK}"/><path d="M40 81 h280" stroke="#a87a44" stroke-dasharray="14 6"/>`;
+  for (let d = 1; d <= 4; d++) for (const sgn of [-1, 1]) { const x = 180 + sgn * d * 34; b += `<path d="M${x} 86 v5" stroke="${INK}"/>` + tx(x, 104, d, { s: 12 }); }
+  b += tx(180, 148, 'шаги от опоры', { i: 1, c: '#6b5440', s: 11 });
+  const kb = (x, y, m, dash) => `<path d="M${x - 9} ${y - 32} q9 -12 18 0" fill="none" stroke="${INK}" stroke-width="2.5"${dash ? ' stroke-dasharray="3 3" opacity=".7"' : ''}/><path d="M${x - 17} ${y} l4 -32 h26 l4 32z" fill="${dash ? 'none' : '#5b6170'}" stroke="${INK}"${dash ? ' stroke-dasharray="4 3"' : ''}/>` + tx(x, y - 11, m + ' кг', { b: 1, s: 12, c: dash ? ACC : '#fbf4e4' });
+  b += kb(146, 76, lm) + kb(282, 56, rm, 1) + tx(236, 38, 'куда?', { b: 1, c: ACC });
+  return sv(b, 156);
+};
+const bar = (x, y, left, right, w = 84) => `<rect x="${x}" y="${y}" width="${w / 2}" height="26" fill="${left === 'N' ? NC : SC}" stroke="${INK}"/><rect x="${x + w / 2}" y="${y}" width="${w / 2}" height="26" fill="${right === 'N' ? NC : SC}" stroke="${INK}"/>` + tx(x + w / 4, y + 18, left, { b: 1, c: '#fff' }) + tx(x + w * 3 / 4, y + 18, right, { b: 1, c: '#fff' });
+const nail = (x, y) => `<rect x="${x}" y="${y - 9}" width="5" height="18" fill="#8d96a8" stroke="${INK}"/><path d="M${x + 5} ${y - 3} h66 l12 3 l-12 3 h-66z" fill="url(#nl${svN})" stroke="${INK}"/>`;
+const magnets = (l, r, iron) => {
+  const n = ++svN;
+  let b;
+  if (iron) b = tx(14, 44, '1)', { a: 'start', b: 1 }) + bar(40, 26, 'S', 'N') + tx(158, 46, '?', { s: 22, b: 1, c: ACC }) + nail(206, 39)
+    + tx(14, 104, '2)', { a: 'start', b: 1 }) + bar(40, 86, 'N', 'S') + tx(158, 106, '?', { s: 22, b: 1, c: ACC }) + nail(206, 99)
+    + tx(250, 20, 'железный гвоздь', { s: 11, i: 1, c: '#6b5440' });
+  else b = bar(24, 46, l[0], l[1]) + bar(252, 46, r[0], r[1]) + tx(180, 66, '?', { s: 26, b: 1, c: ACC }) + `<path d="M120 59 h40 M200 59 h40" stroke="#a08566" stroke-dasharray="4 4"/>` + tx(180, 24, 'полюса смотрят друг на друга', { s: 11, i: 1, c: '#6b5440' });
+  return sv(b, iron ? 128 : 100, `<linearGradient id="nl${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e4e8ee"/><stop offset="1" stop-color="#8d96a8"/></linearGradient>`);
+};
+// электрическая схема по школьным обозначениям: батарея, резистор-прямоугольник, амперметр в кружке
+const circuit = (u, r) => {
+  ++svN;
+  const w = `stroke="${INK}" stroke-width="2.5" fill="none"`;
+  let b = `<path d="M60 70 V30 H150 M210 30 H300 V54 M300 86 V112 H60 V82" ${w}/>`;
+  b += `<path d="M44 70 h32" stroke="${INK}" stroke-width="3"/><path d="M52 82 h16" stroke="${INK}" stroke-width="6"/>` + tx(84, 66, '+', { b: 1 }) + tx(84, 92, '−', { b: 1 }) + tx(30, 82, u + ' В', { a: 'end', b: 1, s: 14 });
+  b += `<rect x="150" y="21" width="60" height="18" fill="#fbf4e4" stroke="${INK}" stroke-width="2.5"/>` + tx(180, 14, r + ' Ом', { b: 1, s: 14 }) + tx(180, 56, 'резистор', { s: 10, i: 1, c: '#6b5440' });
+  b += `<circle cx="300" cy="70" r="16" fill="#fbf4e4" stroke="${INK}" stroke-width="2.5"/>` + tx(300, 75, 'A', { b: 1, s: 15 }) + tx(324, 75, 'I = ?', { a: 'start', b: 1, c: ACC, s: 14 });
+  b += arrow(200, 112, 160, 112, 2) + tx(180, 130, 'ток I', { s: 11, i: 1, c: ACC });
+  return sv(b, 140);
+};
+const planetBall = (x, y, r, kind) => kind === 'earth'
+  ? `<circle cx="${x}" cy="${y}" r="${r}" fill="#5d93c2" stroke="${INK}"/><path d="M${x - r * .6} ${y - r * .3} q${r * .3} -${r * .5} ${r * .7} -${r * .2} q-${r * .1} ${r * .4} -${r * .5} ${r * .6}z M${x + r * .1} ${y + r * .2} q${r * .4} -${r * .1} ${r * .5} ${r * .4} q-${r * .3} ${r * .3} -${r * .5} 0z" fill="#7fb069"/>`
+  : `<circle cx="${x}" cy="${y}" r="${r}" fill="#cfd2d8" stroke="${INK}"/><circle cx="${x - r * .3}" cy="${y - r * .2}" r="${r * .2}" fill="#aeb2bb"/><circle cx="${x + r * .35}" cy="${y + r * .3}" r="${r * .14}" fill="#aeb2bb"/>`;
+const orbitImg = () => {
+  ++svN;
+  const ox = 130, oy = 76, sx = ox + 64, sy = oy;
+  let b = `<circle cx="${ox}" cy="${oy}" r="64" fill="none" stroke="#a08566" stroke-dasharray="5 5"/>` + planetBall(ox, oy, 32, 'earth') + tx(ox, oy + 4, 'Земля', { s: 11, b: 1, c: '#fff' });
+  b += `<path d="M${sx} ${sy} V${sy + 64}" stroke="#a08566" stroke-width="2" stroke-dasharray="4 3"/>` + tx(sx + 12, sy + 66, 'скорость была', { a: 'start', s: 11, c: '#8a7560' });
+  b += arrow(sx, sy + 6, sx, sy + 34, 3) + tx(sx + 12, sy + 34, 'стала меньше', { a: 'start', s: 12, b: 1, c: ACC });
+  b += `<rect x="${sx - 4}" y="${sy - 4}" width="8" height="8" fill="#e8e3d6" stroke="${INK}"/><rect x="${sx - 5}" y="${sy - 16}" width="10" height="4" fill="${SC}" transform="rotate(90 ${sx} ${sy})"/><rect x="${sx - 5}" y="${sy + 12}" width="10" height="4" fill="${SC}" transform="rotate(90 ${sx} ${sy})"/>` + tx(sx + 12, sy - 8, 'спутник', { a: 'start', s: 11, i: 1 });
+  return sv(b, 152);
+};
+const planets = () => {
+  ++svN;
+  return sv(`<circle cx="96" cy="66" r="54" fill="none" stroke="#a08566" stroke-dasharray="5 5"/>` + planetBall(96, 66, 40, 'earth') + tx(96, 138, 'Земля', { b: 1 }) + tx(96, 156, 'g = 9,8 · R = 6400 км', { s: 11 })
+    + `<circle cx="268" cy="66" r="30" fill="none" stroke="#a08566" stroke-dasharray="5 5"/>` + planetBall(268, 66, 17, 'moon') + tx(268, 138, 'Луна', { b: 1 }) + tx(268, 156, 'g = 1,6 · R = 1700 км', { s: 11 }), 166);
+};
 G.TESTS = {
   pre: [
-    { t: 'Трение', q: 'Шар толкнули с одинаковой скоростью по льду и по песку. Где он остановится раньше?', o: ['На льду', 'На песке', 'Одинаково'], r: 1, img: () => lanes([[30, '#4f6f9c', 'лёд', 60], [72, '#b8924d', 'песок', 60]], true) },
-    { t: 'Гравитация', q: 'Ты прыгаешь изо всех сил на Земле и на Луне. Где прыжок будет дальше?', o: ['На Земле', 'На Луне', 'Одинаково'], r: 1, img: () => jumpPair(['Земля', '9,8', '#3fae5a'], ['Луна', '1,6', '#c7ccd8']) },
+    { t: 'Трение', q: 'Шар толкнули с одинаковой скоростью по льду и по песку. Где он остановится раньше?', o: ['На льду', 'На песке', 'Одинаково'], r: 1, img: () => lanes(['лёд', 'песок'], true) },
+    { t: 'Гравитация', q: 'Ты прыгаешь изо всех сил на Земле и на Луне. Где прыжок будет дальше?', o: ['На Земле', 'На Луне', 'Одинаково'], r: 1, img: () => jumpPair(['Земля', '9,8'], ['Луна', '1,6']) },
     { t: 'Рычаг', q: 'Слева на рычаге груз 6 кг в 1 шаге от опоры. Справа гиря 2 кг. В скольких шагах от опоры её поставить, чтобы рычаг уравновесился?', o: ['1', '2', '3', '4'], r: 2, img: () => leverImg(6, 2) },
     { t: 'Магнит', q: 'К железному гвоздю поднесли магнит сначала северным полюсом, потом южным. Что будет?', o: ['Притянется только к N', 'Притянется к обоим', 'Оттолкнётся от S'], r: 1, img: () => magnets(0, 0, true) },
     { t: 'Закон Ома', q: 'Напряжение 3 В, сопротивление 3 Ом. Какой будет ток?', o: ['0,5 А', '1 А', '9 А'], r: 1, img: () => circuit(3, 3) },
     { t: 'Космос', q: 'Спутник летит вокруг Земли по кругу. Что будет, если его скорость сильно уменьшится?', o: ['Полетит так же', 'Упадёт на Землю', 'Улетит в космос'], r: 1, img: orbitImg }
   ],
   post: [
-    { t: 'Трение', q: 'Ящик толкнули с одинаковой силой. На каком полу он проедет дальше всего?', o: ['На песке', 'На камне', 'На льду'], r: 2, img: () => lanes([[30, '#b8924d', 'песок', 40], [68, '#776d60', 'камень', 40], [106, '#4f6f9c', 'лёд', 40]]) },
-    { t: 'Гравитация', q: 'Космонавт прыгает на Марсе (g = 3,7) и на Юпитере (g = 24,8). Где прыжок выше?', o: ['На Марсе', 'На Юпитере', 'Одинаково'], r: 0, img: () => jumpPair(['Марс', '3,7', '#d9774a'], ['Юпитер', '24,8', '#c9a26a']) },
+    { t: 'Трение', q: 'Ящик толкнули с одинаковой силой. На каком полу он проедет дальше всего?', o: ['На песке', 'На камне', 'На льду'], r: 2, img: () => lanes(['песок', 'камень', 'лёд']) },
+    { t: 'Гравитация', q: 'Космонавт прыгает на Марсе (g = 3,7) и на Юпитере (g = 24,8). Где прыжок выше?', o: ['На Марсе', 'На Юпитере', 'Одинаково'], r: 0, img: () => jumpPair(['Марс', '3,7'], ['Юпитер', '24,8']) },
     { t: 'Рычаг', q: 'Слева груз 9 кг в 1 шаге от опоры. Справа гиря 3 кг. В скольких шагах от опоры её поставить, чтобы рычаг уравновесился?', o: ['1', '2', '3', '4'], r: 2, img: () => leverImg(9, 3) },
     { t: 'Магнит', q: 'Два магнита повернули друг к другу южными полюсами. Что будет?', o: ['Притянутся', 'Оттолкнутся', 'Ничего'], r: 1, img: () => magnets('NS', 'SN') },
     { t: 'Закон Ома', q: 'Напряжение 6 В, сопротивление 3 Ом. Какой будет ток?', o: ['0,5 А', '2 А', '18 А'], r: 1, img: () => circuit(6, 3) },
