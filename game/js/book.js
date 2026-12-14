@@ -200,8 +200,9 @@ const NO = 'Не знаю';
 // Картинки к вопросам: рисунки в стиле учебника — бумага, чернила, подписи обычным шрифтом
 let svN = 0;
 const INK = '#3b2a1d', ACC = '#c8642c', NC = '#c4453a', SC = '#3d6f9e';
-const sv = (body, h, defs) => `<svg class="qimg" viewBox="0 0 360 ${h}" role="img" aria-hidden="true" font-family="Literata,Georgia,serif" font-size="13" fill="${INK}"><defs>${defs || ''}<marker id="ar${svN}" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="6" orient="auto"><path d="M0 0 L12 6 L0 12z" fill="${ACC}"/></marker></defs>${body}</svg>`;
-const tx = (x, y, s, o = {}) => `<text x="${x}" y="${y}" text-anchor="${o.a || 'middle'}" fill="${o.c || INK}"${o.b ? ' font-weight="700"' : ''}${o.s ? ` font-size="${o.s}"` : ''}${o.i ? ' font-style="italic"' : ''}>${s}</text>`;
+const sv = (body, h, defs) => `<svg class="qimg" viewBox="0 0 360 ${h}" role="img" aria-hidden="true" font-family="'Press Start 2P',monospace" font-size="9" fill="${INK}"><defs>${defs || ''}<marker id="ar${svN}" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="6" orient="auto"><path d="M0 0 L12 6 L0 12z" fill="${ACC}"/></marker></defs>${body}</svg>`;
+// один шрифт на всю игру: Press Start 2P; без жирного и курсива, размер ~0,7 от прежнего
+const tx = (x, y, s, o = {}) => `<text x="${x}" y="${y}" text-anchor="${o.a || 'middle'}" fill="${o.c || INK}"${o.s ? ` font-size="${Math.round(o.s * .68)}"` : ''}>${s}</text>`;
 const arrow = (x1, y1, x2, y2, w = 2.5) => `<path d="M${x1} ${y1} L${x2} ${y2}" stroke="${ACC}" stroke-width="${w}" marker-end="url(#ar${svN})"/>`;
 const ball = (x, y) => `<circle cx="${x}" cy="${y}" r="9" fill="url(#bl${svN})" stroke="${INK}"/>`;
 const crate = (x, y) => `<rect x="${x - 11}" y="${y - 10}" width="22" height="19" fill="#c08a52" stroke="${INK}"/><path d="M${x - 11} ${y - 1} h22 M${x - 6} ${y - 10} v19 M${x + 5} ${y - 10} v19" stroke="#8a5a2e"/>`;
@@ -252,8 +253,8 @@ const leverImg = (lm, rm) => {
   let b = `<path d="M20 132 h320" stroke="#a08566"/><polygon points="180,86 164,130 196,130" fill="#d8d2c4" stroke="${INK}"/><rect x="34" y="76" width="292" height="10" rx="2" fill="#c89a62" stroke="${INK}"/><path d="M40 81 h280" stroke="#a87a44" stroke-dasharray="14 6"/>`;
   for (let d = 1; d <= 4; d++) for (const sgn of [-1, 1]) { const x = 180 + sgn * d * 34; b += `<path d="M${x} 86 v5" stroke="${INK}"/>` + tx(x, 104, d, { s: 12 }); }
   b += tx(180, 148, 'шаги от опоры', { i: 1, c: '#6b5440', s: 11 });
-  const kb = (x, y, m, dash) => `<path d="M${x - 9} ${y - 32} q9 -12 18 0" fill="none" stroke="${INK}" stroke-width="2.5"${dash ? ' stroke-dasharray="3 3" opacity=".7"' : ''}/><path d="M${x - 17} ${y} l4 -32 h26 l4 32z" fill="${dash ? 'none' : '#5b6170'}" stroke="${INK}"${dash ? ' stroke-dasharray="4 3"' : ''}/>` + tx(x, y - 11, m + ' кг', { b: 1, s: 12, c: dash ? ACC : '#fbf4e4' });
-  b += kb(146, 76, lm) + kb(282, 56, rm, 1) + tx(236, 38, 'куда?', { b: 1, c: ACC });
+  const kb = (x, y, m, dash) => `<path d="M${x - 9} ${y - 32} q9 -12 18 0" fill="none" stroke="${INK}" stroke-width="2.5"${dash ? ' stroke-dasharray="3 3" opacity=".7"' : ''}/><path d="M${x - 17} ${y} l4 -32 h26 l4 32z" fill="${dash ? 'none' : '#5b6170'}" stroke="${INK}"${dash ? ' stroke-dasharray="4 3"' : ''}/>` + tx(x, y - 11, m + ' кг', { b: 1, s: 10, c: dash ? ACC : '#fbf4e4' });
+  b += kb(146, 76, lm) + kb(282, 56, rm, 1) + tx(232, 40, 'куда?', { b: 1, c: ACC });
   return sv(b, 156);
 };
 const bar = (x, y, left, right, w = 84) => `<rect x="${x}" y="${y}" width="${w / 2}" height="26" fill="${left === 'N' ? NC : SC}" stroke="${INK}"/><rect x="${x + w / 2}" y="${y}" width="${w / 2}" height="26" fill="${right === 'N' ? NC : SC}" stroke="${INK}"/>` + tx(x + w / 4, y + 18, left, { b: 1, c: '#fff' }) + tx(x + w * 3 / 4, y + 18, right, { b: 1, c: '#fff' });
@@ -272,9 +273,9 @@ const circuit = (u, r) => {
   ++svN;
   const w = `stroke="${INK}" stroke-width="2.5" fill="none"`;
   let b = `<path d="M60 70 V30 H150 M210 30 H300 V54 M300 86 V112 H60 V82" ${w}/>`;
-  b += `<path d="M44 70 h32" stroke="${INK}" stroke-width="3"/><path d="M52 82 h16" stroke="${INK}" stroke-width="6"/>` + tx(84, 66, '+', { b: 1 }) + tx(84, 92, '−', { b: 1 }) + tx(30, 82, u + ' В', { a: 'end', b: 1, s: 14 });
+  b += `<path d="M44 70 h32" stroke="${INK}" stroke-width="3"/><path d="M52 82 h16" stroke="${INK}" stroke-width="6"/>` + tx(84, 66, '+', { b: 1 }) + tx(84, 92, '−', { b: 1 }) + tx(38, 81, u + ' В', { a: 'end', b: 1, s: 14 });
   b += `<rect x="150" y="21" width="60" height="18" fill="#fbf4e4" stroke="${INK}" stroke-width="2.5"/>` + tx(180, 14, r + ' Ом', { b: 1, s: 14 }) + tx(180, 56, 'резистор', { s: 10, i: 1, c: '#6b5440' });
-  b += `<circle cx="300" cy="70" r="16" fill="#fbf4e4" stroke="${INK}" stroke-width="2.5"/>` + tx(300, 75, 'A', { b: 1, s: 15 }) + tx(324, 75, 'I = ?', { a: 'start', b: 1, c: ACC, s: 14 });
+  b += `<circle cx="300" cy="70" r="16" fill="#fbf4e4" stroke="${INK}" stroke-width="2.5"/>` + tx(300, 75, 'A', { b: 1, s: 15 }) + tx(276, 74, 'I = ?', { a: 'end', b: 1, c: ACC, s: 14 });
   b += arrow(200, 112, 160, 112, 2) + tx(180, 130, 'ток I', { s: 11, i: 1, c: ACC });
   return sv(b, 140);
 };

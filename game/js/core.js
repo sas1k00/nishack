@@ -362,7 +362,7 @@ function drawFX(dt) {
     box(Math.round(p.x + (X0 + p.ox - p.x) * e), Math.round(p.y + (Y0 + p.oy - p.y) * e), 2, 2, p.c);
   }
   cx.globalAlpha = 1;
-  const mathFont = '600 19px Georgia, serif';
+  const mathFont = '12px "Press Start 2P", monospace';
   cx.save(); cx.font = mathFont; cx.textAlign = 'center'; cx.textBaseline = 'middle';
   const tw = Math.min(VW - 24, Math.max(130, Math.round(cx.measureText(f.text).width + 38)));
   if (t > .55 && t < 2.1) {
