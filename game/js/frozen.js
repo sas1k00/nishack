@@ -20,18 +20,18 @@ function masonry(p, x, y, w, h, face) {
   p(x + w - 5, y + h - 4, 3, 1, '#23314555');
 }
 
-function floor(p) {
-  p(15, 14, 354, 195, '#2e445e');
+function floor(p, palette = stones, grout = '#2e445e') {
+  p(15, 14, 354, 195, grout);
   for (let y = 14; y < 208;) {
     const h = 10 + Math.floor(hash(y, 35) * 6);
     for (let x = 10 - Math.floor(hash(y, 22) * 17); x < 368;) {
       const w = 15 + Math.floor(hash(x, y) * 19);
-      const face = stones[Math.floor(hash(y, x) * stones.length)];
+      const face = palette[Math.floor(hash(y, x) * palette.length)];
       p(x + 1, y, w - 1, h - 1, face);
       p(x + 3, y - 1, w - 7, 2, face);
       p(x, y + 3, 2, h - 6, face);
       p(x + 2, y, w - 7, 1, '#9dd3e21c');
-      p(x + w - 4, y + h - 2, 4, 2, '#304862');
+      p(x + w - 4, y + h - 2, 4, 2, palette === stones ? '#304862' : grout);
       for (let j = 0; j < 10; j++) {
         const dx = Math.floor(hash(x + j, y) * (w - 3));
         const dy = Math.floor(hash(y - j, x) * h);
@@ -267,5 +267,6 @@ function light() {
   }
   cx.restore();
 }
+G.academyArt = { brush, masonry, arch, banner, atom, floor };
 G.frozen = { bake, track, light };
 }

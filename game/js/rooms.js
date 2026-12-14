@@ -185,6 +185,7 @@ const slotPos = d => ({ x: C(10 - d), y: 8 * T + 12 });
 const moment = R => R.w.reduce((s, w) => s + (w.slot ? w.m * w.slot : 0), 0);
 const LPX = 10 * T + 8, LBY = 8 * T + 5, tiltY = (R, x) => (LPX - x) * R.ang * .075;   // бревно наклоняется: гири вниз, мост вверх
 const R1 = {
+  decorate: G.chambers.decorate,
   law: 'lever', title: 'Комната 3. Мост над пропастью', music: 'mech', formula: 'F1·L1 = F2·L2',
   life: 'Рычаг — это качели, ножницы, гаечный ключ, тачка и кусачки: длинное плечо позволяет малой силой поднять большой груз.',
   simple: 'В игре мы умножаем массу на плечо (кг · м): сила тяжести g одинакова с обеих сторон и сокращается. Вес самой доски не учитывается.',
@@ -303,6 +304,7 @@ const R1 = {
     metal(ex - 3, py - 3, 7, 7, '#897054', '#c2a77c'); box(ex, py, 1, 1, '#463729');  // блок на полу
     line(ex - 3, py, C(12), Math.round(py + tiltY(R, C(12))));                                             // к концу рычага
     for (let d = 1; d <= 4; d++) { const x = C(10 - d); box(x, by + 8, 1, 3, A.paper); G.txt(d, x - 1, by + 13, A.paper); }
+    G.chambers.gears(R);
     // плечо моста: 2 м от опоры до цепи
     const dy = by + 15; box(px, dy, C(12) - px + 1, 1, A.amber); box(px, dy - 2, 1, 5, A.amber); box(C(12), dy - 2, 1, 5, A.amber); box(C(12), by + 8, 1, 5, A.amber);
     box(C(11) - 3, dy - 3, 7, 7, A.shadow); G.txt(2, C(11) - 1, dy - 2, A.amber);
@@ -453,7 +455,7 @@ function gStep(R, dt) {
   for (const b of sol) if (overlap(heroBox(h), b)) { h.x = h.vx > 0 ? b[0] - SV.hw - 1e-4 : b[2] + SV.hw + 1e-4; h.vx = 0; }
   const wasOn = h.on; h.on = false; h.y += h.vy * dt;
   for (const b of sol) if (overlap(heroBox(h), b)) {
-    if (h.vy > 0) { h.y = b[1] - 1e-4; if (!wasOn && h.vy > 2) { G.sfx.land(h.vy); G.burst(h.x * T, h.y * T, 5, ['#c9b48a', '#8a7a5c'], 25, 40, 8); } h.vy = 0; h.on = true; }
+    if (h.vy > 0) { h.y = b[1] - 1e-4; if (!wasOn && h.vy > 2) { G.sfx.land(h.vy); G.burst(h.x * T, h.y * T, 5, ['#f7c88a', '#96b6eb'], Math.min(45, 10 + h.vy * 3), 40, 8); } h.vy = 0; h.on = true; }
     else if (h.vy < 0) { h.y = b[3] + SV.hh + 1e-4; h.vy = 0; G.sfx.step(); }
   }
   if (!h.on) { h.air += dt; if (h.trail.length < 900 && (h.trail.length === 0 || Math.hypot(h.trail[h.trail.length - 1][0] - h.x, h.trail[h.trail.length - 1][1] - h.y) > .18)) h.trail.push([h.x, h.y, R.gi]); }
@@ -498,50 +500,44 @@ function gPebbles(R, dt) {
 const gravityTorches = [[3, 9.6], [13, 3], [22, 3.5], [8, 3.4]];
 function gravBackdrop(ctx) {
   const p = (x, y, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(x, y, w, h); };
-  for (let y = 0; y < 14; y++) for (let x = 0; x < 24; x++) G.drawAcademyWall(ctx, x * T, y * T, x, y);
-  p(T, T, 22 * T, 13 * T, 'rgba(31,27,23,.57)');
-  for (const x of [4, 12.5, 18]) {
-    const px = x * T - 6;
-    p(px, T, 12, 13 * T, '#302b26'); p(px + 1, T, 1, 13 * T, '#514638');
-    p(px + 9, T, 2, 13 * T, '#26231f');
-    for (let y = 24; y < 224; y += 16) p(px, y, 12, 1, '#24211d');
-  }
-  for (const [a, b] of [[5, 10.5], [15.5, 20.2]]) {
-    const x = a * T, w = (b - a) * T;
-    p(x, 12 * T, w, 2 * T, '#27231f');
-    p(x + 2, 12 * T + 3, w - 4, 29, '#211e1b');
-    p(x + 5, 12 * T + 10, w - 10, 22, '#1a1917');
-    p(x + 9, 12 * T + 21, w - 18, 11, '#161514');
-    for (const px of [x + 1, x + w - 2]) p(px, 12 * T + 4, 1, 28, '#393127');
+  G.chambers.observatory(ctx);
+  for (const [tx,ty] of gravityTorches) {
+    const x = tx*T+8, y = Math.round(ty*T);
+    p(x-1,16,2,y-18,'#564257');
+    p(x-5,y-7,11,14,'#422839');
+    p(x-3,y-5,7,10,'#da7531');
+    for (const dy of [-7,5]) p(x-6,y+dy,13,2,'#e8a452');
+    G.academyGlow(ctx,x,y,28,.52);
   }
   const stone = (a, b, c, d) => {
     const x = Math.round(a * T), y = Math.round(b * T), w = Math.round(c * T) - x, h = Math.round(d * T) - y;
-    p(x, y, w, h, '#55493d');
-    p(x, y + h - 3, w, 3, '#2c2621');
+    p(x, y, w, h, '#545172');
+    p(x, y + h - 3, w, 3, '#242442');
     for (let yy = 4; yy < h - 3; yy += 8) {
-      p(x, y + yy, w, 1, '#3f372e');
+      p(x, y + yy, w, 1, '#363556');
       for (let xx = yy % 16; xx < w - 1; xx += 16) {
-        p(x + xx, y + yy, 1, Math.min(8, h - 3 - yy), '#40372f');
-        p(x + xx + 1, y + yy + 1, Math.min(8, w - xx - 1), 1, '#645649');
+        p(x + xx, y + yy, 1, Math.min(8, h - 3 - yy), '#363551');
+        p(x + xx + 1, y + yy + 1, Math.min(8, w - xx - 1), 1, '#77708a');
       }
     }
-    p(x, y, w, 1, '#b6a78d'); p(x, y + 1, w, 2, '#80715f');
-    p(x, y + 3, w, 1, '#625345'); p(x, y + h - 1, w, 1, '#211e1b');
+    p(x, y, w, 1, '#ffdb95'); p(x, y + 1, w, 2, '#b98560');
+    p(x, y + 3, w, 1, '#75505a'); p(x, y + h - 1, w, 1, '#211e1b');
     for (let xx = 9; xx < w; xx += 23) p(x + xx, y, 1, 3, '#6d5c49');
   };
   for (const slab of GSOL.slice(3, 7)) stone(...slab);
   stone(...GSOL[8]);
-  p(0, 0, 24 * T, 3, '#7b6a54'); p(0, T - 3, 24 * T, 3, '#201d19');
+  p(0, 0, 24 * T, 3, '#636894'); p(0, T - 3, 24 * T, 3, '#201d19');
   for (const x of [0, 23 * T]) { p(x, T, T, 13 * T, 'rgba(31,27,23,.24)'); p(x ? x : x + T - 1, T, 1, 13 * T, '#83725b'); }
   const [sx0, sy0, sx1] = GSPK;
   stone(sx0, 7, sx1, sy0);
   p(sx0 * T, sy0 * T - 3, (sx1 - sx0) * T, 3, '#2e2925');
   for (let x = sx0 * T + 1; x < sx1 * T - 4; x += 6) {
     p(x, sy0 * T, 5, 2, '#666a66'); p(x + 1, sy0 * T + 2, 3, 2, '#9c9c8e');
-    p(x + 2, sy0 * T, 1, 6, '#d1cbb5');
+    p(x + 2, sy0 * T, 1, 6, '#f1fcff');
   }
 }
 function gravDraw(R) {
+  G.chambers.gravity(R, gNow(R));
   // ворота-выход в левой стене верхнего яруса
   const d = GDOOR, op = R.solved; box(d.x0 * T - 2, d.y0 * T - 3, (d.x1 - d.x0) * T + 4, (d.y1 - d.y0) * T + 3, '#27231f');
   box(d.x0 * T, d.y0 * T, (d.x1 - d.x0) * T, (d.y1 - d.y0) * T, op ? '#584435' : '#624832');
@@ -640,7 +636,7 @@ const RG = {
   simple: 'В игре нет сопротивления воздуха, а герой может чуть-чуть рулить в воздухе — в жизни без опоры направление не изменить. Шаг по земле не зависит от g. Формула L = v² / g верна только для прыжка под 45° при постоянной g, без воздуха и при старте и посадке на одной высоте. Уровень с g = 24,8 — мысленный опыт: у Юпитера нет твёрдой поверхности.',
   bakeArt: gravBackdrop,
   drawUnder: gravDraw,
-  objects: itemObjects,
+  objects: () => [],
   lights: R => {
     const lights = gravityTorches.map(([tx, ty], i) => [
       tx * T + 8, ty * T, 64, .30 + (G.RM ? 0 : .023 * Math.sin(G.time * 7 + i))
@@ -710,9 +706,15 @@ const onPlate = (o, p) => !o.gone && Math.abs(o.x - p.x) < .45 && Math.abs(o.y -
 function magArrow(x0, y0, x1, y1, col, out) {
   const d = Math.hypot(x1 - x0, y1 - y0); if (d < 1) return;
   const ux = (x1 - x0) / d, uy = (y1 - y0) / d;
+  const sign = out ? 1 : -1;
+  for (let k = 0; k < 4; k++) for (const side of [-1,1]) {
+    const along = d / 2 - sign * k;
+    box(Math.round(x0 + ux * along - uy * k * side), Math.round(y0 + uy * along + ux * k * side), 1, 1, col);
+  }
   for (let s = 10; s < d - 8; s += 6) { const ph = G.RM ? 0 : ((G.time * 18 * (out ? 1 : -1)) % 6 + 6) % 6, t = s + ph; if (t > d - 8) continue; box(Math.round(x0 + ux * t), Math.round(y0 + uy * t), 2, 1, col); }
 }
 const R3 = {
+  decorate: G.chambers.decorate,
   law: 'magnet', title: 'Комната 4. Железный склад', music: 'mech', formula: 'N-S: тянутся',
   guess: { q: 'У ящика сбоку полюс N. К нему поднесли магнит тоже полюсом N. Что будет с ящиком?', opts: ['притянется', 'оттолкнётся', 'ничего'], r: 1, why: 'Одноимённые полюса отталкиваются, разноимённые притягиваются.' },
   props: [['poster', 7, 0], ['shelf', 13, 0], ['poster', 19, 0], ['barrel', 22, 12], ['crate', 21, 12], ['gears', 16, 12], ['scrap', 19, 9], ['barrel', 13, 7], ['chest', 22, 7], ['crack', 9, 6]],
@@ -801,7 +803,7 @@ const R3 = {
     if (R.on && !R.solved) {
       const H = magHand(), col = G.poleColors[R.pole], hx = H.x * T, hy = H.y * T;
       cx.globalAlpha = G.RM ? .44 : .40 + .06 * Math.sin(G.time * 5); cx.strokeStyle = col; cx.lineWidth = 1; cx.setLineDash([2, 5]); cx.beginPath(); cx.arc(hx, hy, MRANGE * T, 0, 6.28); cx.stroke(); cx.setLineDash([]); cx.globalAlpha = 1;
-      for (const o of R.objs) if (!o.gone && o.F > .08) { const out = (o.fx * (o.x - H.x) + o.fy * (o.y - H.y)) > 0; magArrow(hx, hy, o.x * T, o.y * T, out ? '#bb8273' : '#a0aeb1', out); }
+      for (const o of R.objs) if (!o.gone && o.F > .08) { const out = (o.fx * (o.x - H.x) + o.fy * (o.y - H.y)) > 0; magArrow(hx, hy, o.x * T, o.y * T, out ? '#ff9b79' : '#91dbff', out); }
     }
   },
   drawOver(R) {
@@ -897,7 +899,7 @@ function ohmFog(R) {
   const a = R.stage === 1 ? .38 * (1 - R.lampB) : .16 * (1 - R.lampB); if (a < .02) return;
   if (!oFog) { oFog = document.createElement('canvas'); oFog.width = 24 * T; oFog.height = 14 * T; }
   const f = oFog.getContext('2d'); f.globalCompositeOperation = 'source-over'; f.clearRect(0, 0, oFog.width, oFog.height);
-  f.fillStyle = `rgba(25,20,16,${a.toFixed(3)})`; f.fillRect(0, 0, oFog.width, oFog.height); f.globalCompositeOperation = 'destination-out';
+  f.fillStyle = `rgba(12,20,49,${a.toFixed(3)})`; f.fillRect(0, 0, oFog.width, oFog.height); f.globalCompositeOperation = 'destination-out';
   for (const [x, y, r] of [[G.P.x, G.P.y - 6, 52], [5 * T, 10.5 * T, 46], [14.8 * T, 10.4 * T, 34]]) { const g = f.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)'); f.fillStyle = g; f.fillRect(x - r, y - r, r * 2, r * 2); }
   cx.drawImage(oFog, 0, 0);
 }
@@ -915,11 +917,18 @@ function oWire(pts, I, col) {
 }
 const OW = { feed: [[3.5, 10.5], [7.5, 10.5]], lamp: [[8, 10.7], [18.5, 10.7], [18.5, 10.4]], plat: [[7.5, 10.1], [7.5, 3.6], [13.5, 3.6]], gate: [[7, 10.1], [7, 1.6], [8.4, 1.6]] };
 function heatBar(x, y, h) { if (h <= .02) return; box(x, y, 12, 3, '#28251f'); box(x + 1, y + 1, Math.round(10 * Math.min(1, h)), 1, h > .6 ? '#bc725e' : A.amber); }
+const loadPoints = { plat: [216,54], gate: [136,24], lamp: [296,164] };
+const feedCurrent = R => ohmFlow(R, 'lamp') + ohmFlow(R, 'plat') + ohmFlow(R, 'gate');
 function ohmDraw(R) {
-  const I = R.sw ? ohmI(R) : 0;
+  const I = feedCurrent(R);
+  for (const load in loadPoints) {
+    const [x,y] = loadPoints[load];
+    const flow = ohmFlow(R, load);
+    if (flow) G.academyGlow(cx,x,y,36,Math.min(.45, flow * .24));
+  }
   // рельсы в пропасти и трос
   box(OPX * T + 2, 3 * T + 8, 1, 7 * T, '#6d6559'); box((OPX + 2) * T - 3, 3 * T + 8, 1, 7 * T, '#6d6559');
-  oWire(OW.feed, I, A.amber); oWire(OW.lamp, ohmFlow(R, 'lamp'), A.amber); oWire(OW.plat, ohmFlow(R, 'plat'), A.amber); oWire(OW.gate, ohmFlow(R, 'gate'), A.amber);
+  oWire(OW.feed, I, A.amber); oWire(OW.lamp, ohmFlow(R, 'lamp'), A.amber); oWire(OW.plat, ohmFlow(R, 'plat'), '#73b8e1'); oWire(OW.gate, ohmFlow(R, 'gate'), A.amber);
   const py = Math.round(R.py * T), px = OPX * T;
   cx.strokeStyle = '#9aa3b8'; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(13 * T + 8, 3 * T + 10); cx.lineTo(px + 16, py + 2); cx.stroke();
   // платформа
@@ -962,6 +971,7 @@ function ohmDraw(R) {
   heatBar(lx - 6, ly - 9, R.heat.lamp);
 }
 const R4 = {
+  decorate: G.chambers.decorate,
   law: 'ohm', title: 'Комната 5. Тёмная мастерская', music: 'mech', formula: 'I = U / R',
   keys: '<kbd>Shift</kbd> бег · <kbd>Z</kbd><kbd>X</kbd> крутить ручку · <kbd>C</kbd> следующая ручка · <kbd>Tab</kbd> учебник · <kbd>M</kbd> музыка',
   guess: { q: 'В цепь вставили больше батареек, сопротивление то же. Ток станет…', opts: ['больше', 'меньше', 'таким же'], r: 0, why: 'Больше батареек — больше напряжение U, а ток I = U / R растёт вместе с ним.' },
@@ -1021,7 +1031,7 @@ const R4 = {
     ohmFog(R);
   },
   objects: () => [],
-  lights: R => { const L = []; if (R.lampB > .05) L.push([18.5 * T, 10.2 * T, 40 + 120 * R.lampB, `rgba(255,220,140,${(.15 + .3 * R.lampB).toFixed(3)})`]); const I = R.sw ? ohmI(R) : 0; if (I > 0) L.push([7.5 * T, 10.5 * T, 30 + 20 * Math.min(2, I), 'rgba(231,179,108,.19)']); if (R.spark > 0) L.push([13.5 * T, 3.4 * T, 40, `rgba(255,200,120,${(R.spark * .5).toFixed(3)})`]); return L; },
+  lights: R => { const L = []; if (R.lampB > .05) L.push([18.5 * T, 10.2 * T, 40 + 120 * R.lampB, `rgba(255,220,140,${(.15 + .3 * R.lampB).toFixed(3)})`]); const I = feedCurrent(R); if (I > 0) L.push([7.5 * T, 10.5 * T, 30 + 20 * Math.min(2, I), 'rgba(231,179,108,.19)']); if (R.spark > 0) L.push([...loadPoints[R.sparkAt], 40, `rgba(255,200,120,${(R.spark * .5).toFixed(3)})`]); return L; },
   life: 'Поэтому в фонарике батарейки ставят одну за другой: напряжение складывается, и ток растёт. Предохранитель и автомат в щитке отключают ток, если он слишком большой. А регулятором сопротивления — реостатом — раньше меняли скорость трамваев.',
   simple: 'В игре батарея и провода идеальные, а сопротивление лампы и моторов уже входит в R. Скорость мотора, нагрев и «тяжесть» ворот — упрощённые игровые модели: в настоящем моторе ток зависит ещё и от того, как быстро он крутится.',
   page(R) {
@@ -1037,6 +1047,7 @@ const R4 = {
 const muName = k => `μ = ${fmt(k * .05)} · ${k <= 1 ? 'лёд' : k <= 3 ? 'мокрый камень' : k <= 5 ? 'камень' : k <= 6 ? 'песок' : 'грязь'}`;
 const EB = 45;                                     // v² шара: 6,7 м/с при g = 10
 const R5 = {
+  decorate: G.chambers.decorate,
   law: null, title: 'Экзамен главы', music: 'exam', openBook: true,
   props: [['board', 6, 0], ['shelf', 13, 0], ['board', 18, 0], ['plant', 17, 4], ['plant', 22, 4], ['books', 21, 8], ['candle', 22, 9], ['chest', 1, 12], ['books', 2, 12], ['desk', 18, 12], ['desk', 20, 12]],
   scroll: [22, 12, 'Физики не верят на слово: каждый закон в учебнике проверен тысячами опытов. Ты только что повторил пять из них сам.'],
@@ -1102,6 +1113,14 @@ const R5 = {
     G.drawPlate(10, 10, bon, 2);
     const c = R.crates[0]; G.drawPlate(14, 6, R.solved || (c.x === 14 && c.stopped && !R.sim), 1);
     G.drawMagnetOn(4, 6, R.pole, 1);
+    const docked = R.plat >= 10 && R.c?.out === 1;
+    const aligned = c.stopped && c.x === 14 && Math.abs(c.fx - c.x) < .03;
+    for (const [x,y,ready] of [[176,175,bon],[232,111,aligned],[176,64,docked]]) {
+      if (ready) {
+        box(x-6,y,12,2,'#ffcf63');
+        G.academyGlow(cx,x,y,19,.32);
+      }
+    }
   },
   drawOver: sparkDraw,
   objects: R => [[10 * T + 14, () => G.drawBall(R.ball.x * T, 10 * T + 8, R.ball.z)], ...R.crates.map(c => [c.ty * T + 15, () => G.drawCrate(c.fx * T, c.ty * T, c.kind)])],
@@ -1125,7 +1144,7 @@ function observatoryView(mission) {
   canvas.width = WW; canvas.height = WH;
   const ctx = canvas.getContext('2d');
   const p = (x, y, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); };
-  p(0, 0, WW, WH, '#192026');
+  G.chambers.sky(ctx, WW, WH);
   for (let i = 0; i < 100; i++) {
     const x = Math.floor(G.hash(i, 7) * WW), y = Math.floor(G.hash(3, i) * WH);
     const star = i % 17 === 0;
@@ -1137,8 +1156,8 @@ function observatoryView(mission) {
     const a = i / 40 * 2 * Math.PI;
     p(Math.round(px + Math.cos(a) * R0), Math.round(py + Math.sin(a) * R0), 1, 1, '#a78e6a');
   }
-  const sea = ['#263b48', '#38566b', '#4f768e', '#6d9eae', '#93b7bd'];
-  const land = ['#39463f', '#4c6252', '#647e64', '#84956d', '#b5b188'];
+  const sea = ['#112651', '#1c508e', '#2977bc', '#4da4db', '#8ddcee'];
+  const land = ['#244757', '#33786c', '#579367', '#8ebc64', '#d7d585'];
   const rock = ['#51372f', '#765046', '#9a6652', '#bb8262', '#d4a183'];
   const sand = ['#634739', '#86634e', '#ab7d5e', '#ce9e76', '#e0b48c'];
   for (let y = -RP; y <= RP; y++) for (let x = -RP; x <= RP; x++) {
@@ -1150,7 +1169,7 @@ function observatoryView(mission) {
     const color = mission ? (ridges > .25 ? sand : rock) : (ridges > .55 ? land : sea);
     const rim = dist > (RP - 1.4) ** 2 && sun > .23;
     const cloud = !mission && shade > 1 && Math.sin(y * .5 + Math.sin(x * .16)) + Math.sin(x * .24 - y * .07) > 1.65;
-    p(px + x, py + y, 1, 1, rim ? (mission ? '#d0a17f' : '#b6cad0') : cloud ? '#b9c6b8' : color[shade]);
+    p(px + x, py + y, 1, 1, rim ? (mission ? '#d0a17f' : '#b6cad0') : cloud ? '#e1f3fb' : color[shade]);
   }
   observatoryViews[mission] = canvas;
   return canvas;
@@ -1161,6 +1180,13 @@ function spaceDraw(R) {
   box(WX - 1, WY, WW + 2, 2, '#ad9b80');
   cx.drawImage(observatoryView(R.mission), WX, WY + 1);
   cx.save(); cx.beginPath(); cx.rect(WX, WY + 1, WW, WH); cx.clip();
+  if (!G.RM) for (let i=0; i<15; i++) {
+    const x = WX + Math.floor(G.hash(44,i)*WW), y = WY + Math.floor(G.hash(i,13)*WH);
+    if (Math.abs(x-PCX) < RP+4) continue;
+    cx.globalAlpha = .5 + .45*Math.cos(G.time*2+i);
+    box(x-1,y,3,1,'#ffeab9'); box(x,y-1,1,3,'#ffeab9');
+  }
+  cx.globalAlpha = 1;
   // Satellites and trajectories are still drawn from the live simulation.
   const o = R.orb;
   if (o && o.phase !== 'lift') {
@@ -1176,6 +1202,10 @@ function rocketDraw(R) {
   const y = Math.round(base - lift);
   if (lift > 0) {
     const flicker = G.RM ? 0 : (G.time * 20 | 0) % 2;
+    if (!G.RM) for (let i=0; i<15; i++) {
+      const age = (o.t*3 + i/15)%1;
+      box(Math.round(x+(G.hash(i,8)-.5)*age*18),y+4+Math.floor(age*17),2,2,age<.45 ? '#ffb451' : '#bacbe48c');
+    }
     box(x - 3, y, 6, 4 + flicker * 2, '#a9653c'); box(x - 2, y, 4, 3 + flicker, A.amber);
     box(x - 1, y, 2, 2 + flicker, A.paper);
   } else G.academyShadow(cx, x, y, 15, 3);
@@ -1192,6 +1222,7 @@ function rocketDraw(R) {
   if (!lift) for (let k = 0; k < 3; k++) box(x - 4 + k * 3, y - 5, 2, 2, k < R.fuel ? A.amber : '#373c38');
 }
 const R6 = {
+  decorate: G.chambers.decorate,
   law: 'orbit', title: 'Бонус. Космодром', music: 'space', stable: true, formula: 'v1 = √(g·R)',
   guess: { q: 'Спутник запустили вбок от планеты, но слишком медленно. Что с ним будет?', opts: ['упадёт на планету', 'полетит по кругу', 'улетит навсегда'], r: 0, why: 'Если скорость меньше первой космической, сила тяжести загибает путь сильнее, чем изгибается планета, — и спутник падает.' },
   props: [['window', 7, 0], ['window', 14, 0], ['window', 19, 0], ['comp', 7, 9], ['comp', 16, 9], ['tank', 1, 8], ['tank', 22, 10], ['crate', 1, 12], ['lamp', 13, 12], ['crate', 22, 12]],

@@ -814,6 +814,7 @@ G.bake = () => {
   else {
     for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) bakeTile(G.room.map[ty][tx], tx, ty);
   }
+  if (warm && G.room.decorate) G.room.decorate(X);
   bakeProps();
   X.setTransform(1, 0, 0, 1, 0, 0); X = cx; G.mapCanvas = c;
   makeRift();
@@ -1213,7 +1214,7 @@ function lighting() {
   const hl = G.rift ? riftHeal() : 1, warm = warmRoom();
   cx.save();
   const shade = warm ? `rgba(40,37,32,${(G.room.side ? .24 : .17) - .05 * hl})` : `rgba(6,2,14,${(G.rift ? .48 - .16 * hl : .40).toFixed(3)})`;
-  box(-G.OX, -G.OY, G.CW, G.CH, shade);
+  if (!warm || !G.room.decorate) box(-G.OX, -G.OY, G.CW, G.CH, shade);
   cx.globalCompositeOperation = 'lighter';
   const L = [];
   for (const [tx, ty] of G.torches) {
