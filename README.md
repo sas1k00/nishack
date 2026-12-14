@@ -55,6 +55,10 @@
 
 Установка не нужна: откройте `game/index.html` в Chrome, Edge или Firefox. Без интернета игра тоже работает: шрифты лежат внутри игры.
 
+## Публикация на itch.io
+
+`tools/build-itch.sh` собирает архив `dist/paragraf-itch.zip`. Настройки страницы, текст описания, обложка и скриншоты — в [`itch/README.md`](itch/README.md).
+
 ## Структура репозитория
 
 ```
@@ -69,6 +73,8 @@ game/               — игра
   README.md         — подробности: как устроена игра и как добавить комнату
 versions/           — архив версий игры, каждую можно запустить (versions/vN/)
 tools/snapshot.sh   — сохраняет текущую game/ как новую версию в versions/
+tools/build-itch.sh — собирает dist/paragraf-itch.zip для itch.io
+itch/               — всё для страницы на itch.io: настройки, текст, обложка, скриншоты
 prototype/          — ранние прототипы идеи
   index.html        — «Герой на полях»
   lever/index.html  — первая версия зоны «Рычаг»
@@ -78,5 +84,5 @@ prototype/          — ранние прототипы идеи
 
 - HTML5 Canvas и обычный JavaScript, без движка и без сборки.
 - Графика комнат нарисована кодом. Музыка и звуки — записи CC0 с OpenGameArt и Kenney, кроме «Marty Gots a Plan» (Kevin MacLeod, incompetech.com, CC BY 4.0) в механических комнатах (список и подписи в `game/assets/audio/CREDITS.md`), формула, переходы и звуки механизмов синтезируются через Web Audio.
-- Шрифты лежат внутри игры и работают без интернета (лицензия SIL Open Font License 1.1): пиксельный [Pixeloid Sans](https://ggbot.itch.io/pixeloid-font) от GGBotNet — весь текст интерфейса (Regular — реплики, вопросы, ответы, подсказки, HUD и подписи на схемах; Bold — заголовки, кнопки, имена и названия глав); Literata — только формулы и обозначения; Press Start 2P — только надпись «Параграф» на титуле. Лицензия Pixeloid — `game/assets/fonts/Pixeloid-OFL.txt`.
+- Шрифты лежат внутри игры и работают без интернета (лицензия SIL Open Font License 1.1): пиксельный [Pixeloid Sans](https://ggbot.itch.io/pixeloid-font) от GGBotNet — весь текст интерфейса (Regular — реплики, вопросы, ответы, подсказки, HUD и подписи на схемах; Bold — заголовки, кнопки, имена и названия глав); Literata — только формулы и обозначения; Press Start 2P — только надпись «Параграф» на титуле. Лицензии всех трёх шрифтов и авторы — в `game/assets/fonts/` (`*-OFL.txt`, `CREDITS.md`).
 - Лучше запускать по ссылке GitHub Pages: так работают все звуки. При открытии `index.html` двойным щелчком звуки эффектов тоже работают, а музыка и шум подземелья заменяются синтезированными.

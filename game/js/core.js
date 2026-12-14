@@ -1557,6 +1557,8 @@ addEventListener('blur', () => { releaseKeys(); stickOff(); });
 // а бег выключался. Касания теперь клавиши не трогают.
 let touchAt = -1e9;
 addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') touchAt = performance.now(); }, true);
+// внутри iframe (itch.io) клавиши идут в игру только после фокуса: забираем его при загрузке и при любом нажатии
+if (window.top !== window) { addEventListener('load', () => window.focus()); addEventListener('pointerdown', () => window.focus(), true); }
 addEventListener('contextmenu', e => { if (!(e.target.closest && e.target.closest('input,textarea'))) e.preventDefault(); if (performance.now() - touchAt > 2000 && !G.stick.on) releaseKeys(); });
 addEventListener('mousedown', e => { if (e.button !== 0) releaseKeys(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { releaseKeys(); stickOff(); } });

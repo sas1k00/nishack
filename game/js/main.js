@@ -174,7 +174,7 @@ function title() {
     </div>
     <dialog class="front-help" id="frontHelp" aria-labelledby="frontHelpHeading">
       <header class="controls-heading">
-        <h2 id="frontHelpHeading" tabindex="-1" autofocus>Управление</h2>
+        <h2 id="frontHelpHeading" tabindex="-1">Управление</h2>
         <canvas id="frontHelpArt" width="66" height="54" aria-hidden="true"></canvas>
       </header>
       <dl>
@@ -199,7 +199,7 @@ function title() {
         G.runTest('pre', r => { G.S.pre = r; G.loadRoom(0); }), true));
   };
   G.$('juryOpen').onclick = () => { G.au(); juryMenu(); };
-  G.$('frontHelpOpen').onclick = () => G.$('frontHelp').showModal();
+  G.$('frontHelpOpen').onclick = () => { G.$('frontHelp').showModal(); G.$('frontHelpHeading').focus(); };   // без autofocus: в iframe (itch.io) его блокирует браузер
   G.drawChapterArt(G.$('frontHelpArt'), 'combined');
 }
 function finish() {
