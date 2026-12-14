@@ -2,9 +2,11 @@
 {
 const assets = new URL('../assets/audio/', document.currentScript.src);
 const tracks = {
-  menu: ['music/menu.mp3', .57],
+  menu: ['music/menu-quantum-stone.ogg', 1],
   story: ['music/story.ogg', .82],
-  dungeon: ['music/dungeon.ogg', .22],
+  dungeon: ['music/dungeon-magic-puzzle.ogg', .22],
+  mech: ['music/mech-marty-gots-a-plan.ogg', .75],
+  exam: ['music/exam-treasure-hunter.ogg', .27],
   space: ['music/space.ogg', 1]
 };
 const beds = {
@@ -231,7 +233,7 @@ const fallbackChords = {
   space: [[48, 60, 64, 71], [45, 57, 64, 67], [41, 57, 60, 64], [43, 55, 62, 67]]
 };
 function fallbackTrack(name) {
-  const rate = 22050, bar = 3.4, chords = fallbackChords[name];
+  const rate = 22050, bar = 3.4, chords = fallbackChords[name] || fallbackChords.dungeon;
   const buffer = ac.createBuffer(1, Math.round(rate * bar * chords.length), rate);
   const data = buffer.getChannelData(0);
   chords.forEach((notes, i) => notes.forEach((midi, voice) => {
@@ -275,18 +277,6 @@ function layer(key, desired, files, bus) {
     }
     const source = ac.createBufferSource(), fader = output(bus, 0);
     source.buffer = buffer; source.loop = true;
-    if (recording && desired === 'menu') {
-      source.loopStart = .12;
-      const first = Math.round(recording.sampleRate * source.loopStart);
-      const edge = Math.round(recording.sampleRate * .015);
-      for (let channel = 0; channel < recording.numberOfChannels; channel++) {
-        const pcm = recording.getChannelData(channel);
-        for (let i = 0; i < edge; i++) {
-          pcm[first + i] *= i / edge;
-          pcm[pcm.length - 1 - i] *= i / edge;
-        }
-      }
-    }
     source.connect(fader);
     source.onended = () => {
       if (tails.get(key)?.source === source) tails.delete(key);
@@ -350,7 +340,7 @@ const silence = () => { if (ac) stopMechanisms(); nextUpdate = 0; };
 G.audio = { silence, frame(dt) {
   if (!ready()) return;
   if (M.track) layer('music', M.track, tracks, 'music');
-  const dungeon = M.track === 'dungeon';
+  const dungeon = M.track === 'dungeon' || M.track === 'mech' || M.track === 'exam';
   const torch = dungeon || M.track === 'menu' || (M.track === 'story' && G.S.phase === 'cut');
   layer('air', dungeon && 'air', beds, 'ambience');
   layer('fire', torch && 'fire', beds, 'ambience');
